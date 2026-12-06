@@ -5,3 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo hello && uname -a
+  mac:
+    runs-on: macos-14
+    steps:
+      - run: sw_vers && xcodebuild -version
