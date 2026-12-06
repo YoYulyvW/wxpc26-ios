@@ -228,3 +228,41 @@ struct RawJSONView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+/// 头像：有 URL 异步加载，没有就用昵称首字。
+struct AvatarView: View {
+    let urlString: String?
+    let name: String
+    var size: CGFloat = 44
+
+    private var initial: String {
+        String(name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased()
+    }
+
+    var body: some View {
+        Group {
+            if let urlString = urlString, let url = URL(string: urlString), !urlString.isEmpty {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        fallback
+                    }
+                }
+            } else {
+                fallback
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+    }
+
+    private var fallback: some View {
+        ZStack {
+            Theme.surfaceSunken
+            Text(initial.isEmpty ? "微" : initial)
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(Theme.ink2)
+        }
+    }
+}
