@@ -1,5 +1,13 @@
 import SwiftUI
 
+struct CardPositionKey: PreferenceKey {
+    static var defaultValue: [Int: CGFloat] = [:]
+
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
 /// 账号页：对齐前端卡片——心跳、收消息、转发、lastSync、uuid，以及刷新/转发/退出。
 struct WeChatHomeView: View {
     @EnvironmentObject private var settings: AppSettings
@@ -12,6 +20,7 @@ struct WeChatHomeView: View {
     @State private var serverVersion = ""
     @State private var latencyMS = 0
     @State private var authFailed = false
+    @State private var positions: [Int: CGFloat] = [:]
     @State private var devices: [JSONValue] = []
     @State private var editingRow: Row?
     @State private var remarkText = ""
@@ -49,8 +58,12 @@ struct WeChatHomeView: View {
                 stats
                 stylePicker
                 if rows.isEmpty && !loading { emptyState }
-                ForEach(rows) { row in
-                    if style == "list" { listRow(row) } else { card(row) }
+                if style == "stack" {
+                    stackList
+                } else {
+                    ForEach(rows) { row in
+                        if style == "list" { listRow(row) } else { card(row) }
+                    }
                 }
                 if let error = error { ErrorBanner(message: error) }
             }
@@ -118,6 +131,7 @@ struct WeChatHomeView: View {
         Picker("显示", selection: $style) {
             Text("卡片").tag("card")
             Text("列表").tag("list")
+            Text("堆叠").tag("stack")
         }
         .pickerStyle(.segmented)
     }
@@ -180,6 +194,37 @@ struct WeChatHomeView: View {
             Divider()
             Button("退出登录", role: .destructive) { pendingLogout = row }
         }
+    }
+
+    /// 卡片堆叠：负间距让卡片互相压住，滚动时按位置缩放，越往下越靠后。
+    private var stackList: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: -150) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    card(row)
+                        .background(
+                            GeometryReader { proxy in
+                                Color.clear.preference(
+                                    key: CardPositionKey.self,
+                                    value: [index: proxy.frame(in: .named("cardStack")).minY]
+                                )
+                            }
+                        )
+                        .scaleEffect(stackScale(index))
+                        .zIndex(Double(rows.count - index))
+                }
+            }
+            .padding(.horizontal, Theme.s4)
+            .padding(.bottom, 160)
+        }
+        .coordinateSpace(name: "cardStack")
+        .onPreferenceChange(CardPositionKey.self) { positions = $0 }
+    }
+
+    private func stackScale(_ index: Int) -> CGFloat {
+        guard let y = positions[index] else { return 1 }
+        let progress = min(max(y / 900, 0), 1)
+        return 1 - progress * 0.08
     }
 
     private func relative(_ timestamp: Int) -> String {
