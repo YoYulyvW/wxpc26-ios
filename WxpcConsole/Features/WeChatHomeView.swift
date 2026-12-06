@@ -235,7 +235,6 @@ struct WeChatHomeView: View {
                             }
                         )
                         .scaleEffect(stackScale(index), anchor: .top)
-                        .brightness(stackDim(index))
                         .offset(y: stickyOffset(index))
                         .zIndex(Double(index))
                 }
@@ -246,22 +245,30 @@ struct WeChatHomeView: View {
         .onPreferenceChange(CardPositionKey.self) { positions = $0 }
     }
 
-    /// sticky：第 i 张卡钉在 top = i*10 的位置
+    private var cardHeight: CGFloat { 360 }
+
+    /// 下一张卡盖住本卡的进度：0 = 还没盖到，1 = 完全取代
+    private func coverProgress(_ index: Int) -> CGFloat {
+        guard index + 1 < rows.count, let next = positions[index + 1] else { return 0 }
+        return min(max((cardHeight - next) / cardHeight, 0), 1)
+    }
+
+    /// 目标缩放按"下面还剩几张"算：每叠一张缩 6%
+    private func stackScale(_ index: Int) -> CGFloat {
+        let remaining = CGFloat(max(rows.count - index - 1, 0))
+        let target = pow(0.94, remaining)
+        let p = coverProgress(index)
+        // 盖住 1/3 之后才开始缩，完全取代时到达目标比例
+        let t = max(0, (p - 1.0 / 3.0) / (2.0 / 3.0))
+        return 1 - (1 - target) * t
+    }
+
+    /// 钉在堆叠起点（第一张卡的位置），被盖住时略微下移，露出下面那摞卡的边
     private func stickyOffset(_ index: Int) -> CGFloat {
         guard let y = positions[index] else { return 0 }
-        return max(0, CGFloat(index) * 10 - y)
-    }
-
-    /// 卡片滚出顶部后按比例缩小（每滚过约 1/3 卡高缩 6%），原点在顶部
-    private func stackScale(_ index: Int) -> CGFloat {
-        guard let y = positions[index], y < 0 else { return 1 }
-        let steps = min(3.0, -y / 240)
-        return pow(0.94, steps)
-    }
-
-    private func stackDim(_ index: Int) -> Double {
-        guard let y = positions[index], y < 0 else { return 0 }
-        return -0.22 * min(3.0, -y / 240)
+        let pinned = max(0, -y)
+        let p = coverProgress(index)
+        return pinned + p * (1 - stackScale(index)) * 260
     }
 
     private func relative(_ timestamp: Int) -> String {
