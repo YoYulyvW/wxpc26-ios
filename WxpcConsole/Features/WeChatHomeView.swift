@@ -210,7 +210,8 @@ struct WeChatHomeView: View {
                             }
                         )
                         .scaleEffect(stackScale(index), anchor: .top)
-                        .offset(y: stackDrop(index))
+                        .brightness(-0.22 * Double(coveredCount(index)))
+                        .offset(y: stickyOffset(index))
                         .zIndex(Double(index))
                 }
             }
@@ -221,17 +222,27 @@ struct WeChatHomeView: View {
         .onPreferenceChange(CardPositionKey.self) { positions = $0 }
     }
 
-    /// 卡片滚出顶部时缩小，越往上越小
-    private func stackScale(_ index: Int) -> CGFloat {
-        guard let y = positions[index] else { return 1 }
-        guard y < 0 else { return 1 }
-        return 1 - min(-y / 700, 1) * 0.12
+    /// sticky：第 i 张卡钉在 top = i*10 的位置
+    private func stickyOffset(_ index: Int) -> CGFloat {
+        guard let y = positions[index] else { return 0 }
+        return max(0, CGFloat(index) * 10 - y)
     }
 
-    /// 同时轻微下坠，让后一张卡压上来
-    private func stackDrop(_ index: Int) -> CGFloat {
-        guard let y = positions[index], y < 0 else { return 0 }
-        return min(-y * 0.35, 90)
+    /// 后面已经叠上来的卡片数量
+    private func coveredCount(_ index: Int) -> Int {
+        guard index + 1 < rows.count else { return 0 }
+        var count = 0
+        for j in (index + 1)..<rows.count {
+            if let y = positions[j], y <= CGFloat(j) * 10 + 0.5 {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    /// 每叠上一张，缩小 6%（0.94 累乘），原点在顶部
+    private func stackScale(_ index: Int) -> CGFloat {
+        pow(0.94, CGFloat(coveredCount(index)))
     }
 
     private func relative(_ timestamp: Int) -> String {
