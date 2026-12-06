@@ -1,10 +1,9 @@
 import SwiftUI
 
-struct ScrollOffsetKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
+struct AccountCardFramesKey: PreferenceKey {
+    static var defaultValue: [Int: CGRect] = [:]
+    static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
     }
 }
 
@@ -22,7 +21,7 @@ struct WeChatHomeView: View {
     @State private var serverVersion = ""
     @State private var latencyMS = 0
     @State private var authFailed = false
-    @State private var scrollOffset: CGFloat = 0
+    @State private var cardFrames: [Int: CGRect] = [:]
     @State private var devices: [JSONValue] = []
     @State private var editingRow: Row?
     @State private var remarkText = ""
@@ -54,24 +53,32 @@ struct WeChatHomeView: View {
     private var messageCount: Int { rows.reduce(0) { $0 + $1.heartbeat.total } }
 
     var body: some View {
-        ScrollView {
+        VStack(spacing: Theme.s3) {
             VStack(spacing: Theme.s3) {
                 serverBar
                 stats
                 stylePicker
-                if rows.isEmpty && !loading { emptyState }
-                if style == "list" {
-                    ForEach(rows) { row in
-                        listRow(row)
-                    }
-                } else {
-                    stackedCards
-                }
-                if let error = error { ErrorBanner(message: error) }
             }
             .padding(.horizontal, Theme.s4)
             .padding(.top, Theme.s2)
-            .padding(.bottom, Theme.s5)
+
+            ScrollView {
+                VStack(spacing: Theme.s3) {
+                    if rows.isEmpty && !loading { emptyState }
+                    if style == "list" {
+                        ForEach(rows) { row in listRow(row) }
+                    } else {
+                        stackedCards
+                    }
+                    if let error = error { ErrorBanner(message: error) }
+                }
+                .padding(.horizontal, Theme.s4)
+                // Enough runway for the last card to reach the stack origin.
+                .padding(.bottom, stackRunway)
+            }
+            .coordinateSpace(name: "accountViewport")
+            .onPreferenceChange(AccountCardFramesKey.self) { cardFrames = $0 }
+            .refreshable { await load() }
         }
         .background(PaperBackground())
         .navigationTitle("账号")
@@ -109,7 +116,6 @@ struct WeChatHomeView: View {
                 }
             }
         }
-        .refreshable { await load() }
         .task { await load() }
         .alert("退出这个账号？", isPresented: Binding(get: { pendingLogout != nil }, set: { if !$0 { pendingLogout = nil } })) {
             Button("退出", role: .destructive) {
@@ -221,45 +227,52 @@ struct WeChatHomeView: View {
         }
     }
 
-    /// 卡片模式：顶部 marker 读滚动量，按估算卡高算钉住与缩放。
+    /// One scroll owner. Measure the untransformed slot, not the moving card.
     private var stackedCards: some View {
-        ZStack {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 12) {
-                GeometryReader { proxy in
-                    Color.clear.preference(
-                        key: ScrollOffsetKey.self,
-                        value: proxy.frame(in: .named("stackOuter")).minY
-                    )
-                }
-                .frame(height: 0)
-
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+        VStack(spacing: 12) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                ZStack(alignment: .top) {
                     card(row)
+                        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius)
+                            .fill(Color.black.opacity(stackShade(index))).allowsHitTesting(false))
                         .scaleEffect(stackScale(index), anchor: .top)
-                        .offset(y: stackPinned(index) + (stackPinned(index) / 392) * (1 - stackScale(index)) * 200)
-                        .zIndex(Double(index))
+                        .offset(y: stackPinned(index))
                 }
+                .background(GeometryReader { geometry in
+                    Color.clear.preference(key: AccountCardFramesKey.self,
+                        value: [index: geometry.frame(in: .named("accountViewport"))])
+                })
+                .zIndex(Double(index))
             }
-            .padding(.bottom, 160)
         }
-        }
-        .coordinateSpace(name: "stackOuter")
-        .onPreferenceChange(ScrollOffsetKey.self) { y in
-            scrollOffset = max(0, -y)
-        }
+    }
+
+    private var stackRunway: CGFloat {
+        style == "list" ? 100 : max(400, cardFrames.values.map { $0.height }.max() ?? 400)
     }
 
     private func stackPinned(_ index: Int) -> CGFloat {
-        max(0, scrollOffset - CGFloat(index) * 392)
+        guard let frame = cardFrames[index] else { return 0 }
+        return max(0, CGFloat(index) * 10 - frame.minY)
+    }
+
+    // Each following card contributes continuously after covering one third.
+    private func stackDepth(_ index: Int) -> CGFloat {
+        guard let frame = cardFrames[index], frame.height > 0 else { return 0 }
+        let top = CGFloat(index) * 10
+        return cardFrames.reduce(CGFloat(0)) { depth, entry in
+            guard entry.key > index else { return depth }
+            let coverage = (top + frame.height - entry.value.minY) / frame.height
+            return depth + min(1, max(0, (coverage - 1.0 / 3.0) / (2.0 / 3.0)))
+        }
     }
 
     private func stackScale(_ index: Int) -> CGFloat {
-        let remaining = CGFloat(max(rows.count - index - 1, 0))
-        let target = pow(0.94, remaining)
-        let progress = min(stackPinned(index) / 392, 1)
-        let t = max(0, (progress - 1.0 / 3.0) / (2.0 / 3.0))
-        return 1 - (1 - target) * t
+        max(0.5, pow(CGFloat(0.94), stackDepth(index)))
+    }
+
+    private func stackShade(_ index: Int) -> Double {
+        1 - pow(0.78, Double(stackDepth(index)))
     }
 
     private func relative(_ timestamp: Int) -> String {
