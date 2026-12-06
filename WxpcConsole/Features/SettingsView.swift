@@ -23,6 +23,8 @@ struct ProfileView: View {
                                 detail: updater.hasUpdate ? "有新版本" : updater.currentVersion) { UpdateView() }
                         InkDivider()
                         RowLink(icon: "shippingbox", title: "网关程序更新", detail: "tar.gz / 回滚") { ServerUpdateView() }
+                        InkDivider()
+                        RowLink(icon: "iphone.gen3", title: "设备管理", detail: "备注 / 忘记") { DevicesView() }
                     }
                 }
 
