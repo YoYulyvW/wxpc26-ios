@@ -168,6 +168,18 @@ struct WeChatHomeView: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button("复制 wxid") { copy(row.session.wxid, label: "wxid") }
+            Button("复制 deviceId") { copy(row.session.deviceId, label: "deviceId") }
+            Button("复制 uuid") { copy(row.session.uuid, label: "uuid") }
+            Button("复制 API 地址") { copy(apiURL(for: row.session.wxid), label: "API 地址") }
+            Button("编辑备注") {
+                editingRow = row
+                remarkText = remark(for: row.session.deviceId)
+            }
+            Divider()
+            Button("退出登录", role: .destructive) { pendingLogout = row }
+        }
     }
 
     private func relative(_ timestamp: Int) -> String {
