@@ -4,6 +4,7 @@ struct APIError: LocalizedError, Identifiable {
     let id = UUID()
     let message: String
     var cancelled: Bool = false
+    var statusCode: Int? = nil
     var errorDescription: String? { message }
 }
 
@@ -85,7 +86,7 @@ final class APIClient {
             throw APIError(message: "没有收到 HTTP 响应")
         }
         if http.statusCode == 401 {
-            throw APIError(message: "鉴权失败：检查 API Token（服务端 conf/app.conf 的 apitoken）")
+            throw APIError(message: "鉴权失败：Token 不对（8090 需要正确的 X-Auth-Token）", statusCode: 401)
         }
         guard (200..<300).contains(http.statusCode) else {
             let text = String(data: data, encoding: .utf8) ?? ""

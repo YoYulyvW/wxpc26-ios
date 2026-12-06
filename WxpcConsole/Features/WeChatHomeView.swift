@@ -11,6 +11,7 @@ struct WeChatHomeView: View {
     @State private var serverOnline = false
     @State private var serverVersion = ""
     @State private var latencyMS = 0
+    @State private var authFailed = false
 
     struct Row: Identifiable {
         let session: Session
@@ -71,13 +72,11 @@ struct WeChatHomeView: View {
     private var serverBar: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(serverOnline ? Theme.wechat : Theme.signal)
+                .fill(authFailed || !serverOnline ? Theme.signal : Theme.wechat)
                 .frame(width: 6, height: 6)
-            Text(serverOnline
-                 ? "服务器在线 · v\(serverVersion) · \(latencyMS)ms"
-                 : "服务器连不上")
+            Text(statusText)
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(serverOnline ? Theme.ink2 : Theme.signal)
+                .foregroundStyle(authFailed || !serverOnline ? Theme.signal : Theme.ink2)
             Spacer()
             if settings.apiToken.isEmpty {
                 Text("未填 Token")
@@ -86,6 +85,12 @@ struct WeChatHomeView: View {
             }
         }
         .padding(.horizontal, 2)
+    }
+
+    private var statusText: String {
+        if authFailed { return "在线 · 鉴权失败（Token 不对）" }
+        if !serverOnline { return "服务器连不上" }
+        return "服务器在线 · v\(serverVersion) · \(latencyMS)ms"
     }
 
     private var stats: some View {
@@ -237,7 +242,13 @@ struct WeChatHomeView: View {
             rows = result
             error = nil
         } catch {
-            if !isCancelled(error) { self.error = error.localizedDescription }
+            if !isCancelled(error) {
+                if let api = error as? APIError, api.statusCode == 401 {
+                    authFailed = true
+                    serverOnline = true
+                }
+                self.error = error.localizedDescription
+            }
         }
         loading = false
     }
