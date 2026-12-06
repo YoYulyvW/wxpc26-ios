@@ -88,3 +88,19 @@ CI 里配置两个 secret 即可自动发布：`WXPC_DIST_URL`（例如 `http://
       Resources/    Info.plist、entitlements
     .github/workflows/build-ipa.yml
     project.yml
+
+## Update channel
+
+CI 每次构建都会打一个 release（`v<version>-b<run_number>`，资产 `WxpcConsole.ipa`，
+release notes 里带 `sha256:`）。应用内“更新”页读取清单：
+
+- 本站清单：`http://192.168.1.30:9099/api/app/latest`
+- 或 GitHub：`https://api.github.com/repos/YoYulyvW/wxpc26-ios/releases/latest`
+
+两种格式都能解析：`{version,build,ipa_url,size,sha256,...}` 或 GitHub Release JSON。
+下载后先比对 `size` 与 `sha256`，通过才用 `apple-magnifier://install?url=` 交给 TrollStore。
+
+服务器侧可以把 GitHub 资产镜像到局域网（手机在大陆访问 GitHub 常常不稳）：
+
+    curl -X POST -H "X-Update-Token: <token>" http://192.168.1.30:9099/api/app/sync
+
