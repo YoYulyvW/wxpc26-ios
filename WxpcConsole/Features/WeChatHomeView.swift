@@ -1,12 +1,5 @@
 import SwiftUI
 
-struct CardPositionKey: PreferenceKey {
-    static var defaultValue: [Int: CGFloat] = [:]
-
-    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
-        value.merge(nextValue(), uniquingKeysWith: { $1 })
-    }
-}
 
 /// 账号页：对齐前端卡片——心跳、收消息、转发、lastSync、uuid，以及刷新/转发/退出。
 struct WeChatHomeView: View {
@@ -21,7 +14,6 @@ struct WeChatHomeView: View {
     @State private var serverVersion = ""
     @State private var latencyMS = 0
     @State private var authFailed = false
-    @State private var positions: [Int: CGFloat] = [:]
     @State private var devices: [JSONValue] = []
     @State private var editingRow: Row?
     @State private var remarkText = ""
@@ -220,55 +212,19 @@ struct WeChatHomeView: View {
         }
     }
 
-    /// 卡片模式：正常纵向排列，向上滑动时卡片缩小、下坠，被后一张压住，形成堆叠。
+    /// 卡片模式：每张卡独立计算钉住位置与缩放，后一张滑上来时压住前一张。
     private var stackedCards: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 12) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    card(row)
-                        .background(
-                            GeometryReader { proxy in
-                                Color.clear.preference(
-                                    key: CardPositionKey.self,
-                                    value: [index: proxy.frame(in: .named("cardStack")).minY]
-                                )
-                            }
-                        )
-                        .scaleEffect(stackScale(index), anchor: .top)
-                        .offset(y: stickyOffset(index))
-                        .zIndex(Double(index))
+                    StackedCard(index: index, total: rows.count) {
+                        card(row)
+                    }
                 }
             }
             .padding(.bottom, 160)
         }
         .coordinateSpace(name: "cardStack")
-        .onPreferenceChange(CardPositionKey.self) { positions = $0 }
-    }
-
-    private var cardHeight: CGFloat { 360 }
-
-    /// 下一张卡盖住本卡的进度：0 = 还没盖到，1 = 完全取代
-    private func coverProgress(_ index: Int) -> CGFloat {
-        guard index + 1 < rows.count, let next = positions[index + 1] else { return 0 }
-        return min(max((cardHeight - next) / cardHeight, 0), 1)
-    }
-
-    /// 目标缩放按"下面还剩几张"算：每叠一张缩 6%
-    private func stackScale(_ index: Int) -> CGFloat {
-        let remaining = CGFloat(max(rows.count - index - 1, 0))
-        let target = pow(0.94, remaining)
-        let p = coverProgress(index)
-        // 盖住 1/3 之后才开始缩，完全取代时到达目标比例
-        let t = max(0, (p - 1.0 / 3.0) / (2.0 / 3.0))
-        return 1 - (1 - target) * t
-    }
-
-    /// 钉在堆叠起点（第一张卡的位置），被盖住时略微下移，露出下面那摞卡的边
-    private func stickyOffset(_ index: Int) -> CGFloat {
-        guard let y = positions[index] else { return 0 }
-        let pinned = max(0, -y)
-        let p = coverProgress(index)
-        return pinned + p * (1 - stackScale(index)) * 260
     }
 
     private func relative(_ timestamp: Int) -> String {
@@ -550,5 +506,42 @@ struct WeChatHomeView: View {
                 ToastCenter.shared.show(error.localizedDescription, error: true)
             }
         }
+    }
+}
+
+/// 单张堆叠卡：自己读滚动位置，自己算钉住、缩放、下移。
+struct StackedCard<Content: View>: View {
+    let index: Int
+    let total: Int
+    @ViewBuilder var content: Content
+
+    @State private var pinned: CGFloat = 0
+
+    private let cardHeight: CGFloat = 360
+
+    var body: some View {
+        content
+            .background(
+                GeometryReader { proxy in
+                    let y = proxy.frame(in: .named("cardStack")).minY
+                    Color.clear
+                        .onAppear { pinned = max(0, -y) }
+                        .onChange(of: y) { value in
+                            pinned = max(0, -value)
+                        }
+                }
+            )
+            .scaleEffect(scale, anchor: .top)
+            .offset(y: pinned + (pinned / cardHeight) * (1 - scale) * 260)
+            .zIndex(Double(index))
+    }
+
+    private var scale: CGFloat {
+        let remaining = CGFloat(max(total - index - 1, 0))
+        let target = pow(0.94, remaining)
+        let progress = min(pinned / cardHeight, 1)
+        // 盖住 1/3 之后才开始缩，完全取代时到目标比例
+        let t = max(0, (progress - 1.0 / 3.0) / (2.0 / 3.0))
+        return 1 - (1 - target) * t
     }
 }
