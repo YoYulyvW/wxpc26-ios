@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// 悬浮玻璃标签栏：整条高 62、左右各留 20、每项最宽 82×52。
-/// 选中项是一块可按住拖动的玻璃胶囊，切换用 600ms 弹簧曲线。
-/// 结构照搬「海鲜台账」的 InkTabBar，只把配色接到本应用的 Theme 上。
+/// 选中块的位置完全由 index 推导（拖动只是临时偏移），避免"框没跟上"。
 struct InkTabBar: View {
     @Binding var index: Int
     let titles: [String]
@@ -15,7 +14,6 @@ struct InkTabBar: View {
     private var pillHeight: CGFloat { itemHeight - 4 }
 
     @State private var dragStartIndex: Int = 0
-    @State private var pillIndex: CGFloat = 0
     @GestureState private var dragTranslation: CGFloat = 0
     @State private var isDragging = false
 
@@ -26,12 +24,12 @@ struct InkTabBar: View {
             let count = max(titles.count, 1)
             let itemWidth = min(maxItemWidth, geo.size.width / CGFloat(count))
             let contentWidth = itemWidth * CGFloat(count)
-            let leading: CGFloat = 0
             let pillWidth = itemWidth - pillInset * 2
 
             ZStack(alignment: .leading) {
                 glassPill(width: pillWidth)
-                    .offset(x: leading + pillOffset(itemWidth: itemWidth) + pillInset, y: 0)
+                    .offset(x: pillX(itemWidth: itemWidth) + pillInset, y: 0)
+                    .animation(isDragging ? nil : springCurve, value: index)
 
                 HStack(spacing: 0) {
                     ForEach(titles.indices, id: \.self) { i in
@@ -39,15 +37,13 @@ struct InkTabBar: View {
                             .frame(width: itemWidth, height: itemHeight)
                             .contentShape(Rectangle())
                             .onTapGesture {
-                                withAnimation(springCurve) {
-                                    pillIndex = CGFloat(i)
+                                if index != i {
                                     index = i
+                                    Haptic.tap()
                                 }
-                                Haptic.tap()
                             }
                     }
                 }
-                .padding(.leading, leading)
             }
             .frame(width: contentWidth, height: barHeight)
             .background(
@@ -69,18 +65,6 @@ struct InkTabBar: View {
             .frame(maxWidth: .infinity)
         }
         .frame(height: barHeight)
-        .onAppear { pillIndex = CGFloat(index) }
-        .onChange(of: index) { value in
-            if !isDragging {
-                withAnimation(springCurve) { pillIndex = CGFloat(value) }
-            }
-        }
-        .onChange(of: titles.count) { count in
-            // 页签数量变化时把胶囊收回合法范围
-            if Int(pillIndex.rounded()) > count - 1 {
-                pillIndex = CGFloat(max(count - 1, 0))
-            }
-        }
     }
 
     private func tabItem(_ i: Int) -> some View {
@@ -129,19 +113,14 @@ struct InkTabBar: View {
             )
             .frame(width: width, height: pillHeight)
             .shadow(color: Theme.ink.opacity(0.06), radius: 4, x: 0, y: 1)
-            .animation(springCurve, value: index)
     }
 
-    private func pillOffset(itemWidth: CGFloat) -> CGFloat {
-        let raw: CGFloat
-        if isDragging {
-            raw = CGFloat(dragStartIndex) * itemWidth + dragTranslation
-        } else {
-            raw = pillIndex * itemWidth
-        }
-        let minX: CGFloat = 0
+    /// 位置只由 index 决定；拖动时临时叠加手指位移。
+    private func pillX(itemWidth: CGFloat) -> CGFloat {
+        let base = CGFloat(isDragging ? dragStartIndex : index) * itemWidth
+        let raw = base + (isDragging ? dragTranslation : 0)
         let maxX = itemWidth * CGFloat(max(titles.count - 1, 0))
-        return min(max(raw, minX), maxX)
+        return min(max(raw, 0), maxX)
     }
 
     private func dragGesture(itemWidth: CGFloat) -> some Gesture {
@@ -159,16 +138,8 @@ struct InkTabBar: View {
             .onEnded { value in
                 let raw = CGFloat(dragStartIndex) * itemWidth + value.translation.width
                 let clamped = min(max(Int((raw / itemWidth).rounded()), 0), titles.count - 1)
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    pillIndex = min(max(raw / itemWidth, 0), CGFloat(titles.count - 1))
-                    isDragging = false
-                }
-                withAnimation(springCurve) {
-                    pillIndex = CGFloat(clamped)
-                    index = clamped
-                }
+                isDragging = false
+                index = clamped
                 Haptic.tap()
             }
     }
