@@ -14,6 +14,7 @@ struct WeChatHomeView: View {
     @State private var serverVersion = ""
     @State private var latencyMS = 0
     @State private var authFailed = false
+    @State private var scrollOffset: CGFloat = 0
     @State private var devices: [JSONValue] = []
     @State private var editingRow: Row?
     @State private var remarkText = ""
@@ -212,19 +213,33 @@ struct WeChatHomeView: View {
         }
     }
 
-    /// 卡片模式：每张卡独立计算钉住位置与缩放，后一张滑上来时压住前一张。
+    /// 卡片模式：UIScrollView 提供真实滚动量，按固定卡高算每张卡的钉住与缩放。
     private var stackedCards: some View {
-        ScrollView(showsIndicators: false) {
+        OffsetScrollView(offset: $scrollOffset) {
             VStack(spacing: 12) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    StackedCard(index: index, total: rows.count) {
-                        card(row)
-                    }
+                    card(row)
+                        .frame(height: 380)
+                        .scaleEffect(stackScale(index), anchor: .top)
+                        .offset(y: stackPinned(index) + (stackPinned(index) / 380) * (1 - stackScale(index)) * 260)
+                        .zIndex(Double(index))
                 }
             }
+            .padding(.horizontal, Theme.s4)
             .padding(.bottom, 160)
         }
-        .coordinateSpace(name: "cardStack")
+    }
+
+    private func stackPinned(_ index: Int) -> CGFloat {
+        max(0, scrollOffset - CGFloat(index) * 392)
+    }
+
+    private func stackScale(_ index: Int) -> CGFloat {
+        let remaining = CGFloat(max(rows.count - index - 1, 0))
+        let target = pow(0.94, remaining)
+        let progress = min(stackPinned(index) / 380, 1)
+        let t = max(0, (progress - 1.0 / 3.0) / (2.0 / 3.0))
+        return 1 - (1 - target) * t
     }
 
     private func relative(_ timestamp: Int) -> String {
@@ -509,39 +524,3 @@ struct WeChatHomeView: View {
     }
 }
 
-/// 单张堆叠卡：自己读滚动位置，自己算钉住、缩放、下移。
-struct StackedCard<Content: View>: View {
-    let index: Int
-    let total: Int
-    @ViewBuilder var content: Content
-
-    @State private var pinned: CGFloat = 0
-
-    private let cardHeight: CGFloat = 360
-
-    var body: some View {
-        content
-            .background(
-                GeometryReader { proxy in
-                    let y = proxy.frame(in: .named("cardStack")).minY
-                    Color.clear
-                        .onAppear { pinned = max(0, -y) }
-                        .onChange(of: y) { value in
-                            pinned = max(0, -value)
-                        }
-                }
-            )
-            .scaleEffect(scale, anchor: .top)
-            .offset(y: pinned + (pinned / cardHeight) * (1 - scale) * 260)
-            .zIndex(Double(index))
-    }
-
-    private var scale: CGFloat {
-        let remaining = CGFloat(max(total - index - 1, 0))
-        let target = pow(0.94, remaining)
-        let progress = min(pinned / cardHeight, 1)
-        // 盖住 1/3 之后才开始缩，完全取代时到目标比例
-        let t = max(0, (progress - 1.0 / 3.0) / (2.0 / 3.0))
-        return 1 - (1 - target) * t
-    }
-}
