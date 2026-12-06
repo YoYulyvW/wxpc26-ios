@@ -12,6 +12,9 @@ struct WeChatHomeView: View {
     @State private var serverVersion = ""
     @State private var latencyMS = 0
     @State private var authFailed = false
+    @State private var devices: [JSONValue] = []
+    @State private var editingRow: Row?
+    @State private var remarkText = ""
     @AppStorage("accounts.style") private var style = "card"
 
     struct Row: Identifiable {
@@ -77,6 +80,13 @@ struct WeChatHomeView: View {
             Button("取消", role: .cancel) { pendingLogout = nil }
         } message: {
             Text("会先给服务端发 logout，再停心跳并移除会话；续传快照一并删除，再登录需要重新扫码。")
+        }
+        .alert("编辑备注", isPresented: Binding(get: { editingRow != nil }, set: { if !$0 { editingRow = nil } })) {
+            TextField("备注（如 客服号）", text: $remarkText)
+            Button("保存") { saveRemark() }
+            Button("取消", role: .cancel) { editingRow = nil }
+        } message: {
+            Text("备注会存到服务端设备列表，/pp/ihttp/<备注> 也能用它指定账号。")
         }
     }
 
@@ -197,10 +207,31 @@ struct WeChatHomeView: View {
                 HStack(spacing: Theme.s3) {
                     AvatarView(urlString: session.raw["avatarUrl"]?.stringValue, name: session.title, size: 48)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(session.title)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
+                        HStack(spacing: 6) {
+                            Text(session.title)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(1)
+                                .onTapGesture { copy(session.wxid, label: "wxid（API 用）") }
+                            if !remark(for: session.deviceId).isEmpty {
+                                Text(remark(for: session.deviceId))
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(Theme.jade)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(Theme.jade.opacity(0.14)))
+                            }
+                            Button {
+                                editingRow = row
+                                remarkText = remark(for: session.deviceId)
+                            } label: {
+                                Image(systemName: "square.and.pencil")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(Theme.ink3)
+                                    .frame(width: 24, height: 24)
+                            }
+                            .buttonStyle(.plain)
+                        }
                         Text(session.wxid)
                             .font(.system(size: 11).monospacedDigit())
                             .foregroundStyle(Theme.ink3)
@@ -278,6 +309,29 @@ struct WeChatHomeView: View {
         }
     }
 
+    private func remark(for deviceId: String) -> String {
+        devices.first(where: { $0["deviceId"]?.stringValue == deviceId })?["remark"]?.stringValue ?? ""
+    }
+
+    private func saveRemark() {
+        guard let row = editingRow else { return }
+        let deviceId = row.session.deviceId
+        let text = remarkText.trimmingCharacters(in: .whitespacesAndNewlines)
+        editingRow = nil
+        Task { @MainActor in
+            do {
+                _ = try await APIClient.shared.call(
+                    path: "/api/Login/Devices",
+                    body: ["deviceId": deviceId, "remark": text],
+                    base: settings.baseURLString, token: settings.apiToken)
+                ToastCenter.shared.show("备注已保存")
+                await load()
+            } catch {
+                ToastCenter.shared.show(error.localizedDescription, error: true)
+            }
+        }
+    }
+
     private func copy(_ value: String, label: String) {
         guard !value.isEmpty else { return }
         UIPasteboard.general.string = value
@@ -332,6 +386,11 @@ struct WeChatHomeView: View {
                 result.append(Row(session: session, heartbeat: hb))
             }
             rows = result
+            if let deviceData = try? await APIClient.shared.call(
+                path: "/api/Login/Devices", method: "GET",
+                base: settings.baseURLString, token: settings.apiToken) {
+                devices = deviceData["devices"]?.arrayValue ?? []
+            }
             error = nil
         } catch {
             if !isCancelled(error) {
