@@ -4,6 +4,7 @@ import SwiftUI
 /// 选中块的位置完全由 index 推导（拖动只是临时偏移），避免"框没跟上"。
 struct InkTabBar: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @EnvironmentObject private var settings: AppSettings
     @Environment(\.colorScheme) private var colorScheme
     private var dark: Bool { colorScheme == .dark }
     @Binding var index: Int
@@ -53,8 +54,8 @@ struct InkTabBar: View {
                 if reduceTransparency {
                     RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.surface)
                 } else {
-                    GlassBackdrop(dark: dark)
-                        .overlay((dark ? Color.white : Color.black).opacity(dark ? 0.025 : 0.035))
+                    GlassBackdrop(dark: dark, blur: settings.tabBlur)
+                        .overlay(Theme.surface.opacity((1 - settings.tabTransparency) * 0.55))
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
