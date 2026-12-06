@@ -31,7 +31,8 @@ struct RootView: View {
 
     var body: some View {
         pages
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Overlap the transparent bar with scrolling content, without a full-width backing.
+            .safeAreaInset(edge: .bottom, spacing: -72) {
                 InkTabBar(
                     index: Binding(
                         get: { tab.rawValue },

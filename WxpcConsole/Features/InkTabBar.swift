@@ -3,6 +3,7 @@ import SwiftUI
 /// 悬浮玻璃标签栏：整条高 62、左右各留 20、每项最宽 82×52。
 /// 选中块的位置完全由 index 推导（拖动只是临时偏移），避免"框没跟上"。
 struct InkTabBar: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Binding var index: Int
     let titles: [String]
     let icons: [String]
@@ -46,18 +47,19 @@ struct InkTabBar: View {
                 }
             }
             .frame(width: contentWidth, height: barHeight)
-            .background(
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(.regularMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .fill(Theme.surface.opacity(0.35))
-                    )
-            )
+            .background {
+                if reduceTransparency {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.surface)
+                } else {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.ultraThinMaterial)
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(Theme.ruleSoft.opacity(0.9), lineWidth: 0.8)
+                    .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.65),
+                        Color.white.opacity(0.08), Color.white.opacity(0.3)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8)
             )
             .shadow(color: Theme.ink.opacity(0.10), radius: 12, x: 0, y: 6)
             .contentShape(Rectangle())
@@ -91,16 +93,16 @@ struct InkTabBar: View {
 
     private func glassPill(width: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: Theme.pillRadius, style: .continuous)
-            .fill(.ultraThinMaterial)
+            .fill(Theme.surface.opacity(reduceTransparency ? 1 : 0.12))
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.pillRadius, style: .continuous)
-                    .fill(Theme.surface.opacity(0.55))
+                    .fill(Color.white.opacity(0.07))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.pillRadius, style: .continuous)
                     .strokeBorder(
                         LinearGradient(
-                            colors: [Theme.ruleSoft, Theme.ruleSoft.opacity(0.25)],
+                            colors: [Color.white.opacity(0.7), Color.white.opacity(0.12)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         ),
                         lineWidth: 1
@@ -109,7 +111,7 @@ struct InkTabBar: View {
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.pillRadius, style: .continuous)
                     .inset(by: 1.5)
-                    .strokeBorder(Theme.surface.opacity(0.35), lineWidth: 0.8)
+                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8)
             )
             .frame(width: width, height: pillHeight)
             .shadow(color: Theme.ink.opacity(0.06), radius: 4, x: 0, y: 1)
