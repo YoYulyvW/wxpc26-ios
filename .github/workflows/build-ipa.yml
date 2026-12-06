@@ -6,6 +6,9 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -49,7 +52,7 @@ jobs:
           /usr/bin/codesign --force --deep --sign - \
             --entitlements WxpcConsole/Resources/WxpcConsole.entitlements \
             Payload/WxpcConsole.app
-          echo "---- entitlements ----"
+          echo '---- entitlements ----'
           /usr/bin/codesign -d --entitlements :- Payload/WxpcConsole.app || true
           zip -qry WxpcConsole.ipa Payload
           shasum -a 256 WxpcConsole.ipa | tee sha256.txt
@@ -64,6 +67,20 @@ jobs:
             sha256.txt
           retention-days: 30
 
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v${APP_VERSION}-b${GITHUB_RUN_NUMBER}"
+          SHA=$(shasum -a 256 WxpcConsole.ipa | awk '{print $1}')
+          NOTES=$(printf 'sha256: %s\nCI build %s (%s)' "$SHA" "$GITHUB_RUN_NUMBER" "${GITHUB_SHA:0:7}")
+          gh release create "$TAG" WxpcConsole.ipa \
+            --title "wxpc26 控制台 ${APP_VERSION} (build ${GITHUB_RUN_NUMBER})" \
+            --notes "$NOTES" \
+            --target "$GITHUB_SHA"
+          echo "released $TAG"
+
       - name: Publish to update channel
         if: env.DIST_URL != ''
         env:
@@ -76,6 +93,6 @@ jobs:
           ENCODED=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$NOTES")
           curl -sS -X POST --data-binary @WxpcConsole.ipa \
             -H "X-Update-Token: $DIST_TOKEN" \
-            -H "Content-Type: application/octet-stream" \
+            -H 'Content-Type: application/octet-stream' \
             "$DIST_URL/api/app/publish?version=$APP_VERSION&build=$BUILD&notes=$ENCODED&min_ios=16.4" | tee publish.json
           python3 -c 'import json;d=json.load(open("publish.json"));assert d.get("Code")==0, d;print("published:", d["Data"]["ipa_url"])'

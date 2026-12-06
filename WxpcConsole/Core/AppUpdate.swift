@@ -71,7 +71,7 @@ final class AppUpdateManager: ObservableObject {
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 throw APIError(message: "更新服务返回异常")
             }
-            let info = try JSONDecoder().decode(UpdateInfo.self, from: data)
+            let info = try Self.decodeManifest(data)
             latest = info
         } catch {
             errorText = "检查更新失败：\(error.localizedDescription)"
@@ -86,9 +86,48 @@ final class AppUpdateManager: ObservableObject {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               let http = response as? HTTPURLResponse, http.statusCode == 200,
-              let info = try? JSONDecoder().decode(UpdateInfo.self, from: data) else { return }
+              let info = try? Self.decodeManifest(data) else { return }
         latest = info
         lastChecked = Date()
+    }
+
+    /// 两种清单都认：本站 latest.json，或 GitHub Releases API 的 latest。
+    nonisolated static func decodeManifest(_ data: Data) throws -> UpdateInfo {
+        if let info = try? JSONDecoder().decode(UpdateInfo.self, from: data) {
+            return info
+        }
+        struct Asset: Decodable {
+            let name: String
+            let browser_download_url: String
+            let size: Int64
+        }
+        struct Release: Decodable {
+            let tag_name: String
+            let body: String?
+            let assets: [Asset]
+        }
+        let release = try JSONDecoder().decode(Release.self, from: data)
+        guard let asset = release.assets.first(where: { $0.name.lowercased().hasSuffix(".ipa") }) else {
+            throw APIError(message: "这个 Release 里没有 IPA")
+        }
+        var version = release.tag_name
+        var build = 0
+        if let range = version.range(of: "-b") {
+            build = Int(version[range.upperBound...]) ?? 0
+            version = String(version[..<range.lowerBound])
+        }
+        version = version.replacingOccurrences(of: "v", with: "")
+        var sha = ""
+        if let body = release.body,
+           let match = body.range(of: "sha256: ([0-9a-fA-F]{64})", options: .regularExpression) {
+            sha = String(body[match]).replacingOccurrences(of: "sha256: ", with: "")
+        }
+        return UpdateInfo(version: version, build: build,
+                          notes: release.body ?? "",
+                          ipaURL: asset.browser_download_url,
+                          minIOS: "16.4",
+                          size: asset.size,
+                          sha256: sha)
     }
 
     func download(_ info: UpdateInfo) async throws -> URL {
