@@ -1,0 +1,79 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    env:
+      APP_VERSION: "1.0.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project WxpcConsole.xcodeproj \
+            -scheme WxpcConsole \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          test -n "$APP"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          /usr/bin/codesign --force --deep --sign - \
+            --entitlements WxpcConsole/Resources/WxpcConsole.entitlements \
+            Payload/WxpcConsole.app
+          echo "---- entitlements ----"
+          /usr/bin/codesign -d --entitlements :- Payload/WxpcConsole.app || true
+          zip -qry WxpcConsole.ipa Payload
+          shasum -a 256 WxpcConsole.ipa | tee sha256.txt
+          ls -lh WxpcConsole.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WxpcConsole-ipa
+          path: |
+            WxpcConsole.ipa
+            sha256.txt
+          retention-days: 30
+
+      - name: Publish to update channel
+        if: env.DIST_URL != ''
+        env:
+          DIST_URL: ${{ secrets.WXPC_DIST_URL }}
+          DIST_TOKEN: ${{ secrets.WXPC_DIST_TOKEN }}
+        run: |
+          set -euo pipefail
+          BUILD="${{ github.run_number }}"
+          NOTES="CI build $BUILD (${{ github.sha }})"
+          ENCODED=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$NOTES")
+          curl -sS -X POST --data-binary @WxpcConsole.ipa \
+            -H "X-Update-Token: $DIST_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            "$DIST_URL/api/app/publish?version=$APP_VERSION&build=$BUILD&notes=$ENCODED&min_ios=16.4" | tee publish.json
+          python3 -c 'import json;d=json.load(open("publish.json"));assert d.get("Code")==0, d;print("published:", d["Data"]["ipa_url"])'

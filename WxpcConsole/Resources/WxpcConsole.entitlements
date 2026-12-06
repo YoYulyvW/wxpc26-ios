@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 调试/自签：TrollStore 安装时保留，可被 lldb 附加 -->
+	<key>get-task-allow</key>
+	<true/>
+	<!-- 出网：访问网关与更新服务 -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<!-- 局域网：读取 Wi-Fi 信息、收发组播（Bonjour 探测） -->
+	<key>com.apple.developer.networking.wifi-info</key>
+	<true/>
+	<key>com.apple.developer.networking.multicast</key>
+	<true/>
+	<!-- Keychain / App Group：令牌与共享配置 -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>com.wxpc.console</string>
+	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.wxpc.console</string>
+	</array>
+	<!-- TrollStore 常用特权：平台应用、免沙盒、跳过库校验 -->
+	<key>platform-application</key>
+	<true/>
+	<key>com.apple.private.security.no-sandbox</key>
+	<true/>
+	<key>com.apple.private.skip-library-validation</key>
+	<true/>
+</dict>
+</plist>

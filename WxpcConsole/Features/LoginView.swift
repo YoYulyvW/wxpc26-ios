@@ -1,0 +1,233 @@
+import SwiftUI
+
+struct LoginView: View {
+    @EnvironmentObject private var settings: AppSettings
+
+    @State private var deviceId = ""
+    @State private var remark = ""
+    @State private var qr: QRLogin?
+    @State private var state = ""
+    @State private var error: String?
+    @State private var busy = false
+    @State private var pollTask: Task<Void, Never>?
+
+    @State private var ttl = "30m"
+    @State private var snapshots: [JSONValue] = []
+    @State private var resumeMessage: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.s4) {
+                codeCard
+                if let qr = qr { qrCard(qr) }
+                resumeCard
+                if let error = error { ErrorBanner(message: error) }
+            }
+            .padding(.horizontal, Theme.s4)
+            .padding(.bottom, Theme.s5)
+        }
+        .background(PaperBackground())
+        .navigationTitle("登录")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await loadResume() }
+        .onDisappear { pollTask?.cancel() }
+    }
+
+    private var codeCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.s3) {
+                Text("出码")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.ink2)
+                InkField(title: "设备号（留空自动生成）", text: $deviceId, placeholder: "W 开头 16 位")
+                InkField(title: "备注", text: $remark, placeholder: "例如 客服号")
+                Button {
+                    requestQR()
+                } label: {
+                    HStack(spacing: 8) {
+                        if busy { ProgressView().tint(Theme.primaryText) }
+                        Text(busy ? "请求中…" : "获取二维码")
+                    }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(busy)
+            }
+        }
+    }
+
+    private func qrCard(_ qr: QRLogin) -> some View {
+        Card {
+            VStack(spacing: Theme.s3) {
+                HStack {
+                    Text("扫码登录")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.ink2)
+                    Spacer()
+                    StatusPill(text: SessionState.label(state.isEmpty ? qr.state : state),
+                               color: pillColor)
+                }
+
+                if let image = qr.image {
+                    Image(uiImage: image)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 232, height: 232)
+                        .padding(10)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+                        .onLongPressGesture {
+                            UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
+                            Haptic.success()
+                        }
+                } else {
+                    EmptyHint(text: qr.error ?? "服务端没有返回二维码图片")
+                }
+
+                KeyValueRow(key: "设备", value: qr.deviceId)
+                KeyValueRow(key: "UUID", value: String(qr.uuid.prefix(12)))
+
+                HStack(spacing: Theme.s3) {
+                    Button("复制二维码") {
+                        UIPasteboard.general.image = qr.image
+                        Haptic.tap()
+                    }
+                    .buttonStyle(GhostButtonStyle())
+                    Button("停止轮询") {
+                        pollTask?.cancel()
+                        pollTask = nil
+                    }
+                    .buttonStyle(GhostButtonStyle())
+                }
+            }
+        }
+    }
+
+    private var resumeCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.s3) {
+                HStack {
+                    Text("会话续传")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.ink2)
+                    Spacer()
+                    Text("\(snapshots.count) 份快照")
+                        .font(Theme.label())
+                        .foregroundStyle(Theme.ink3)
+                }
+                HStack(spacing: Theme.s3) {
+                    InkField(title: "有效期", text: $ttl, placeholder: "30m / 6h / 24h")
+                    Button("保存") { saveTTL() }
+                        .buttonStyle(GhostButtonStyle())
+                        .frame(width: 88)
+                }
+                if snapshots.isEmpty {
+                    EmptyHint(text: "还没有可用快照，登录成功后会生成")
+                } else {
+                    ForEach(Array(snapshots.enumerated()), id: \.offset) { _, item in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item["deviceId"]?.stringValue ?? "未知设备")
+                                .font(.system(size: 13, weight: .medium).monospaced())
+                            Text(item["expiresAt"]?.stringValue ?? item["expired"]?.stringValue ?? "")
+                                .font(Theme.label())
+                                .foregroundStyle(Theme.ink3)
+                        }
+                        InkDivider()
+                    }
+                }
+                if let resumeMessage = resumeMessage {
+                    Text(resumeMessage)
+                        .font(Theme.label())
+                        .foregroundStyle(Theme.jade)
+                }
+                Button("刷新快照") { Task { await loadResume() } }
+                    .buttonStyle(GhostButtonStyle())
+            }
+        }
+    }
+
+    private var pillColor: Color {
+        switch state {
+        case "ready", "authenticated": return Theme.jade
+        case "failed", "timeout", "abort": return Theme.signal
+        default: return Theme.ink2
+        }
+    }
+
+    private func requestQR() {
+        busy = true
+        error = nil
+        Task { @MainActor in
+            defer { busy = false }
+            var body: [String: Any] = [:]
+            if !deviceId.isEmpty { body["deviceId"] = deviceId }
+            if !remark.isEmpty { body["remark"] = remark }
+            do {
+                let data = try await APIClient.shared.call(
+                    path: "/api/Login/LoginGetQR", body: body,
+                    base: settings.baseURLString, token: settings.apiToken)
+                guard let result = QRLogin(data: data) else {
+                    throw APIError(message: "服务端没有返回 uuid")
+                }
+                qr = result
+                state = result.state
+                if result.image != nil {
+                    startPolling(uuid: result.uuid)
+                } else if let message = result.error {
+                    error = "出码失败：\(message)"
+                }
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    private func startPolling(uuid: String) {
+        pollTask?.cancel()
+        pollTask = Task { @MainActor in
+            for _ in 0..<150 {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if Task.isCancelled { return }
+                if let data = try? await APIClient.shared.call(
+                    path: "/api/Login/LoginCheckQR", body: ["uuid": uuid],
+                    base: settings.baseURLString, token: settings.apiToken),
+                   let newState = data["state"]?.stringValue {
+                    state = newState
+                    if ["ready", "failed", "timeout", "abort"].contains(newState) {
+                        if newState == "ready" { Haptic.success() }
+                        return
+                    }
+                }
+            }
+            state = "timeout"
+        }
+    }
+
+    private func loadResume() async {
+        guard let data = try? await APIClient.shared.call(
+            path: "/api/Login/Resume/List", method: "GET",
+            base: settings.baseURLString, token: settings.apiToken) else { return }
+        if let list = data["snapshots"]?.arrayValue {
+            snapshots = list
+        } else if let list = data.arrayValue {
+            snapshots = list
+        }
+        if let current = data["ttl"]?.stringValue, !current.isEmpty {
+            ttl = current
+        }
+    }
+
+    private func saveTTL() {
+        Task { @MainActor in
+            do {
+                _ = try await APIClient.shared.call(
+                    path: "/api/Login/Resume/TTL", body: ["ttl": ttl],
+                    base: settings.baseURLString, token: settings.apiToken)
+                resumeMessage = "已保存：\(ttl)"
+                Haptic.success()
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
