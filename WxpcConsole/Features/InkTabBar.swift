@@ -26,7 +26,7 @@ struct InkTabBar: View {
             let count = max(titles.count, 1)
             let itemWidth = min(maxItemWidth, geo.size.width / CGFloat(count))
             let contentWidth = itemWidth * CGFloat(count)
-            let leading = (geo.size.width - contentWidth) / 2
+            let leading: CGFloat = 0
             let pillWidth = itemWidth - pillInset * 2
 
             ZStack(alignment: .leading) {
@@ -49,7 +49,7 @@ struct InkTabBar: View {
                 }
                 .padding(.leading, leading)
             }
-            .frame(width: geo.size.width, height: barHeight)
+            .frame(width: contentWidth, height: barHeight)
             .background(
                 RoundedRectangle(cornerRadius: 26, style: .continuous)
                     .fill(.regularMaterial)
@@ -66,12 +66,19 @@ struct InkTabBar: View {
             .shadow(color: Theme.ink.opacity(0.10), radius: 12, x: 0, y: 6)
             .contentShape(Rectangle())
             .simultaneousGesture(dragGesture(itemWidth: itemWidth))
+            .frame(maxWidth: .infinity)
         }
         .frame(height: barHeight)
         .onAppear { pillIndex = CGFloat(index) }
         .onChange(of: index) { value in
             if !isDragging {
                 withAnimation(springCurve) { pillIndex = CGFloat(value) }
+            }
+        }
+        .onChange(of: titles.count) { count in
+            // 页签数量变化时把胶囊收回合法范围
+            if Int(pillIndex.rounded()) > count - 1 {
+                pillIndex = CGFloat(max(count - 1, 0))
             }
         }
     }
