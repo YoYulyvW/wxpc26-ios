@@ -203,3 +203,28 @@ struct ErrorBanner: View {
             )
     }
 }
+
+struct RawJSONView: View {
+    let title: String
+    let value: JSONValue
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.s3) {
+                Card { JSONTextView(value: value) }
+                Card {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(value.flattened(), id: \.0) { pair in
+                            KeyValueRow(key: pair.0, value: pair.1)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, Theme.s4)
+            .padding(.bottom, Theme.s5)
+        }
+        .background(PaperBackground())
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
