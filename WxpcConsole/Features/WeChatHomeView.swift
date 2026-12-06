@@ -327,7 +327,7 @@ struct WeChatHomeView: View {
         return Card {
             VStack(alignment: .leading, spacing: Theme.s3) {
                 HStack(spacing: Theme.s3) {
-                    AvatarView(urlString: session.raw["avatarUrl"]?.stringValue, name: session.title, size: 48)
+                    OnlineAvatar(urlString: session.raw["avatarUrl"]?.stringValue, name: session.title, online: session.online, size: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
                             Text(session.title)
@@ -384,31 +384,25 @@ struct WeChatHomeView: View {
                 }
 
                 HStack(spacing: Theme.s2) {
-                    Button("刷新") {
+                    Button {
                         Task {
                             await load()
                             ToastCenter.shared.show("已刷新")
                         }
-                    }
-                    .buttonStyle(GhostButtonStyle())
-
-                    NavigationLink(destination: ForwardView(wxid: session.wxid)) {
-                        Text("转发")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Theme.ink)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 46)
-                            .background(Theme.surfaceSunken)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                                    .stroke(Theme.ruleSoft, lineWidth: 1)
-                            )
-                            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    } label: {
+                        CompactAccountAction(title: "刷新", icon: "arrow.clockwise")
                     }
                     .buttonStyle(.plain)
 
-                    Button("退出登录") { pendingLogout = row }
-                        .buttonStyle(SecondaryButtonStyle())
+                    NavigationLink(destination: ForwardView(wxid: session.wxid)) {
+                        CompactAccountAction(title: "转发", icon: "arrowshape.turn.up.right")
+                    }
+                    .buttonStyle(.plain)
+
+                    Button { pendingLogout = row } label: {
+                        CompactAccountAction(title: "退出登录", icon: "rectangle.portrait.and.arrow.right", destructive: true)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
