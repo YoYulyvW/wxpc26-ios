@@ -23,6 +23,7 @@ struct WeChatHomeView: View {
     @State private var latencyMS = 0
     @State private var authFailed = false
     @State private var scrollOffset: CGFloat = 0
+    @State private var baseY: CGFloat?
     @State private var devices: [JSONValue] = []
     @State private var editingRow: Row?
     @State private var remarkText = ""
@@ -228,7 +229,7 @@ struct WeChatHomeView: View {
                 GeometryReader { proxy in
                     Color.clear.preference(
                         key: ScrollOffsetKey.self,
-                        value: -proxy.frame(in: .named("cardStack")).minY
+                        value: proxy.frame(in: .global).minY
                     )
                 }
                 .frame(height: 0)
@@ -240,11 +241,12 @@ struct WeChatHomeView: View {
                         .zIndex(Double(index))
                 }
             }
-            .padding(.horizontal, Theme.s4)
             .padding(.bottom, 160)
         }
-        .coordinateSpace(name: "cardStack")
-        .onPreferenceChange(ScrollOffsetKey.self) { scrollOffset = $0 }
+        .onPreferenceChange(ScrollOffsetKey.self) { y in
+            if baseY == nil { baseY = y }
+            scrollOffset = max(0, (baseY ?? y) - y)
+        }
     }
 
     private func stackPinned(_ index: Int) -> CGFloat {
