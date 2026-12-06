@@ -12,6 +12,7 @@ struct AccountCardFramesKey: PreferenceKey {
 struct WeChatHomeView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var updater: AppUpdateManager
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var rows: [Row] = []
     @State private var loading = false
@@ -130,7 +131,10 @@ struct WeChatHomeView: View {
                 }
             }
         }
-        .task { await load() }
+        .onAppear { Task { await load() } }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { Task { await load() } }
+        }
         .task {
             // 气泡里的时长按分钟走，30s 重算一次足够
             while !Task.isCancelled {
@@ -543,6 +547,7 @@ struct WeChatHomeView: View {
                 result.append(Row(session: session, heartbeat: hb))
             }
             rows = result
+            authFailed = false
             if let deviceData = try? await APIClient.shared.call(
                 path: "/api/Login/Devices", method: "GET",
                 base: settings.baseURLString, token: settings.apiToken) {
@@ -554,6 +559,9 @@ struct WeChatHomeView: View {
                 if let api = error as? APIError, api.statusCode == 401 {
                     authFailed = true
                     serverOnline = true
+                    // token 不对就别留着上一次的账号
+                    rows = []
+                    devices = []
                 }
                 self.error = error.localizedDescription
             }

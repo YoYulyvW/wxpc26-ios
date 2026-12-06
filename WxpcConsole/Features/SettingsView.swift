@@ -10,6 +10,7 @@ struct ProfileView: View {
     @State private var serverExpanded = false
     @State private var serverStatus = "未配置"
     @State private var serverStatusColor: Color = Theme.ink3
+    @State private var probeTask: Task<Void, Never>?
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
@@ -81,6 +82,16 @@ struct ProfileView: View {
         .navigationTitle("我")
         .navigationBarTitleDisplayMode(.inline)
         .task { await probe() }
+        // 改 token 后别每个字符都探一次，停手 0.7s 再验
+        .onChange(of: settings.apiToken) { _ in
+            probeTask?.cancel()
+            probeTask = Task {
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                if Task.isCancelled { return }
+                await probe()
+            }
+        }
+        .onDisappear { probeTask?.cancel() }
     }
 
     /// 收起态只给结论：已连接 / 连接失败 / 未配置
@@ -92,8 +103,9 @@ struct ProfileView: View {
             return
         }
         do {
+            // healthz 不校验 token，必须再打一个要鉴权的接口才能判断 token 对不对
             _ = try await APIClient.shared.call(
-                path: "/healthz", method: "GET",
+                path: "/api/Login/List", method: "GET",
                 base: base, token: settings.apiToken)
             serverStatus = "已连接"
             serverStatusColor = Theme.wechat
@@ -112,6 +124,10 @@ struct ProfileView: View {
             do {
                 let data = try await APIClient.shared.call(
                     path: "/healthz", method: "GET",
+                    base: settings.baseURLString, token: settings.apiToken)
+                // healthz 是免鉴权的，能通只说明服务器活着；再验一次 token
+                _ = try await APIClient.shared.call(
+                    path: "/api/Login/List", method: "GET",
                     base: settings.baseURLString, token: settings.apiToken)
                 testResult = "连通，服务版本 " + (data["version"]?.stringValue ?? "?")
                 testOK = true
