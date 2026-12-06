@@ -5,28 +5,28 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var toast = ToastCenter.shared
 
-    @State private var tab: Tab = .wechat
-    @State private var mounted: Set<Tab> = [.wechat]
+    @State private var tab: Tab = .accounts
+    @State private var mounted: Set<Tab> = [.accounts]
 
     /// 四个页签按「账号 / 联系人 / 工具 / 设置」分区，去掉重复入口。
     enum Tab: Int, CaseIterable, Hashable {
-        case wechat, contacts, tools, profile
+        case accounts, contacts, gateway, settings
 
         var title: String {
             switch self {
-            case .wechat: return "微信"
+            case .accounts: return "账号"
             case .contacts: return "通讯录"
-            case .tools: return "工具"
-            case .profile: return "我"
+            case .gateway: return "网关"
+            case .settings: return "设置"
             }
         }
 
         var icon: String {
             switch self {
-            case .wechat: return "bubble.left.and.bubble.right.fill"
+            case .accounts: return "person.text.rectangle.fill"
             case .contacts: return "person.2.fill"
-            case .tools: return "square.grid.2x2.fill"
-            case .profile: return "person.crop.circle.fill"
+            case .gateway: return "server.rack"
+            case .settings: return "gearshape.fill"
             }
         }
     }
@@ -37,7 +37,7 @@ struct RootView: View {
             InkTabBar(
                 index: Binding(
                     get: { tab.rawValue },
-                    set: { tab = Tab(rawValue: $0) ?? .wechat }
+                    set: { tab = Tab(rawValue: $0) ?? .accounts }
                 ),
                 titles: Tab.allCases.map { $0.title },
                 icons: Tab.allCases.map { $0.icon }
@@ -61,10 +61,10 @@ struct RootView: View {
 
     private var pages: some View {
         ZStack {
-            if mounted.contains(.wechat) { page(WeChatHomeView(), .wechat) }
+            if mounted.contains(.accounts) { page(WeChatHomeView(), .accounts) }
             if mounted.contains(.contacts) { page(ContactsView(), .contacts) }
-            if mounted.contains(.tools) { page(ToolsView(), .tools) }
-            if mounted.contains(.profile) { page(ProfileView(), .profile) }
+            if mounted.contains(.gateway) { page(GatewayView(), .gateway) }
+            if mounted.contains(.settings) { page(ProfileView(), .settings) }
         }
         .onChange(of: tab) { value in
             mounted.insert(value)

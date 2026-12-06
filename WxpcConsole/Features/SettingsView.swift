@@ -22,9 +22,12 @@ struct ProfileView: View {
                         RowLink(icon: "arrow.down.circle", title: "应用更新",
                                 detail: updater.hasUpdate ? "有新版本" : updater.currentVersion) { UpdateView() }
                         InkDivider()
-                        RowLink(icon: "shippingbox", title: "网关程序更新", detail: "tar.gz / 回滚") { ServerUpdateView() }
                         InkDivider()
-                        RowLink(icon: "iphone.gen3", title: "设备管理", detail: "备注 / 忘记") { DevicesView() }
+                        RowLink(icon: "megaphone", title: "公众号", detail: "a8key") { OfficialAccountsView() }
+                        InkDivider()
+                        RowLink(icon: "square.stack.3d.up", title: "小程序", detail: "JSLogin") { MiniProgramView() }
+                        InkDivider()
+                        RowLink(icon: "hammer", title: "API 调试", detail: "88 个接口") { APIConsoleView() }
                     }
                 }
 
