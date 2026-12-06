@@ -17,19 +17,34 @@ struct LoginView: View {
     @State private var snapshots: [JSONValue] = []
     @State private var devices: [JSONValue] = []
     @State private var resumeMessage: String?
+    @State private var frames: [Int: CGRect] = [:]
+    @State private var viewportHeight: CGFloat = 0
+    private var stackEnabled: Bool { StickyStackGeometry.overflows(frames, viewport: viewportHeight) }
+    private let ttlOptions = [("30m", "30 分钟"), ("1h", "1 小时"), ("3h", "3 小时"),
+                              ("6h", "6 小时"), ("12h", "12 小时"), ("24h", "24 小时")]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.s4) {
-                codeCard
-                devicesCard
-                if let qr = qr { qrCard(qr) }
-                resumeCard
+                StickyStackItem(index: 0, frames: frames, enabled: stackEnabled, coordinateSpace: "loginViewport") { codeCard }
+                if !devices.isEmpty {
+                    StickyStackItem(index: 1, frames: frames, enabled: stackEnabled, coordinateSpace: "loginViewport") { devicesCard }
+                }
+                if let qr = qr {
+                    StickyStackItem(index: 2, frames: frames, enabled: stackEnabled, coordinateSpace: "loginViewport") { qrCard(qr) }
+                }
+                StickyStackItem(index: 3, frames: frames, enabled: stackEnabled, coordinateSpace: "loginViewport") { resumeCard }
                 if let error = error { ErrorBanner(message: error) }
             }
             .padding(.horizontal, Theme.s4)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, stackEnabled ? max(400, viewportHeight) : 120)
         }
+        .coordinateSpace(name: "loginViewport")
+        .background(GeometryReader { geometry in
+            Color.clear.onAppear { viewportHeight = geometry.size.height }
+                .onChange(of: geometry.size.height) { viewportHeight = $0 }
+        })
+        .onPreferenceChange(AccountCardFramesKey.self) { frames = $0 }
         .background(PaperBackground())
         .navigationTitle("登录")
         .navigationBarTitleDisplayMode(.inline)
@@ -164,8 +179,25 @@ struct LoginView: View {
                         .font(Theme.label())
                         .foregroundStyle(Theme.ink3)
                 }
+                Text("有效期").font(Theme.label()).foregroundStyle(Theme.ink3)
                 HStack(spacing: Theme.s3) {
-                    InkField(title: "有效期", text: $ttl, placeholder: "30m / 6h / 24h")
+                    Menu {
+                        ForEach(ttlOptions, id: \.0) { option in
+                            Button(option.1) { ttl = option.0 }
+                        }
+                    } label: {
+                        HStack {
+                            Text(ttlOptions.first(where: { $0.0 == ttl })?.1 ?? ttl)
+                            Spacer()
+                            Image(systemName: "chevron.up.chevron.down").font(.caption)
+                        }
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12)
+                        .frame(height: 46)
+                        .background(Theme.surfaceSunken)
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
+                    }
+                    .buttonStyle(.plain)
                     Button("保存") { saveTTL() }
                         .buttonStyle(GhostButtonStyle())
                         .frame(width: 88)
@@ -175,9 +207,12 @@ struct LoginView: View {
                 } else {
                     ForEach(Array(snapshots.enumerated()), id: \.offset) { _, item in
                         VStack(alignment: .leading, spacing: 4) {
+                            Text(snapshotName(item))
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Theme.ink)
                             Text(item["deviceId"]?.stringValue ?? "未知设备")
                                 .font(.system(size: 13, weight: .medium).monospaced())
-                            Text(item["expiresAt"]?.stringValue ?? item["expired"]?.stringValue ?? "")
+                            Text(snapshotExpiry(item))
                                 .font(Theme.label())
                                 .foregroundStyle(Theme.ink3)
                         }
@@ -198,6 +233,25 @@ struct LoginView: View {
                     .buttonStyle(GhostButtonStyle())
             }
         }
+    }
+
+    private func snapshotName(_ item: JSONValue) -> String {
+        let id = item["deviceId"]?.stringValue ?? ""
+        let cached = devices.first { $0["deviceId"]?.stringValue == id }
+        for value in [item["nickname"]?.stringValue, item["nickName"]?.stringValue,
+                      cached?["nickname"]?.stringValue, item["wxid"]?.stringValue] {
+            if let value = value, !value.isEmpty { return value }
+        }
+        return "未知微信账号"
+    }
+
+    private func snapshotExpiry(_ item: JSONValue) -> String {
+        let prefix = item["expired"]?.boolValue == true ? "已过期 · " : "到期 · "
+        guard let timestamp = item["expiresAt"]?.doubleValue, timestamp > 0 else { return "到期时间未知" }
+        let date = Date(timeIntervalSince1970: timestamp > 10_000_000_000 ? timestamp / 1000 : timestamp)
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return prefix + formatter.string(from: date)
     }
 
     private var pillColor: Color {
