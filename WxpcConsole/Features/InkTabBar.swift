@@ -4,6 +4,8 @@ import SwiftUI
 /// 选中块的位置完全由 index 推导（拖动只是临时偏移），避免"框没跟上"。
 struct InkTabBar: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var colorScheme
+    private var dark: Bool { colorScheme == .dark }
     @Binding var index: Int
     let titles: [String]
     let icons: [String]
@@ -51,17 +53,24 @@ struct InkTabBar: View {
                 if reduceTransparency {
                     RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.surface)
                 } else {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.ultraThinMaterial)
+                    GlassBackdrop(dark: dark)
+                        .overlay((dark ? Color.white : Color.black).opacity(dark ? 0.025 : 0.035))
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.65),
-                        Color.white.opacity(0.08), Color.white.opacity(0.3)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8)
+                    .strokeBorder(dark ? Color.white.opacity(0.28) : Color.black.opacity(0.20), lineWidth: 0.8)
             )
-            .shadow(color: Theme.ink.opacity(0.10), radius: 12, x: 0, y: 6)
+            .overlay(
+                RoundedRectangle(cornerRadius: 25, style: .continuous)
+                    .inset(by: 1)
+                    .strokeBorder(LinearGradient(colors: [Color.white.opacity(dark ? 0.32 : 0.9),
+                        Color.white.opacity(0.02), Color.white.opacity(0.12)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.7)
+            )
+            .shadow(color: Color.black.opacity(dark ? 0.28 : 0.13), radius: 14, x: 0, y: 7)
+            .shadow(color: Color.black.opacity(dark ? 0.16 : 0.06), radius: 2, x: 0, y: 1)
             .contentShape(Rectangle())
             .simultaneousGesture(dragGesture(itemWidth: itemWidth))
             .frame(maxWidth: .infinity)
@@ -96,13 +105,14 @@ struct InkTabBar: View {
             .fill(Theme.surface.opacity(reduceTransparency ? 1 : 0.12))
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.pillRadius, style: .continuous)
-                    .fill(Color.white.opacity(0.07))
+                    .fill(Color.white.opacity(dark ? 0.10 : 0.2))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.pillRadius, style: .continuous)
                     .strokeBorder(
                         LinearGradient(
-                            colors: [Color.white.opacity(0.7), Color.white.opacity(0.12)],
+                            colors: dark ? [Color.white.opacity(0.55), Color.white.opacity(0.14)]
+                                : [Color.white.opacity(0.9), Color.black.opacity(0.13)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         ),
                         lineWidth: 1
