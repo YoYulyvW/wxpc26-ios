@@ -23,6 +23,7 @@ struct RemoteImage: View {
     let url: URL
 
     @State private var image: UIImage?
+    @State private var dominantColor: UIColor?
 
     var body: some View {
         Group {
@@ -34,6 +35,7 @@ struct RemoteImage: View {
                 Theme.surfaceSunken
             }
         }
+        .preference(key: AvatarColorKey.self, value: dominantColor)
         .task(id: url.absoluteString) {
             await load()
         }
@@ -42,6 +44,7 @@ struct RemoteImage: View {
     private func load() async {
         if let cached = ImageCache.shared.get(url.absoluteString) {
             image = cached
+            dominantColor = AvatarPalette.dominant(cached)
             return
         }
         var request = URLRequest(url: url)
@@ -54,5 +57,6 @@ struct RemoteImage: View {
               let decoded = UIImage(data: data) else { return }
         ImageCache.shared.set(url.absoluteString, decoded)
         image = decoded
+        dominantColor = AvatarPalette.dominant(decoded)
     }
 }

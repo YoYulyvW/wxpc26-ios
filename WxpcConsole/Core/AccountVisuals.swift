@@ -25,24 +25,30 @@ struct OnlineAvatar: View {
     let name: String
     let online: Bool
     var size: CGFloat = 48
+    @State private var avatarColor: Color = Theme.ice
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         AvatarView(urlString: urlString, name: name, size: size)
+            .onPreferenceChange(AvatarColorKey.self) { color in
+                avatarColor = color.map { Color($0) } ?? Theme.ice
+            }
             .background {
                 if online {
                     if reduceMotion || scenePhase != .active {
                         RoundedRectangle(cornerRadius: size * 0.22)
                             .stroke(Theme.wechat.opacity(0.5), lineWidth: 1.5)
                             .padding(-3)
+                            .overlay(RoundedRectangle(cornerRadius: size * 0.22)
+                                .stroke(avatarColor.opacity(0.5), lineWidth: 1.5).padding(-6))
                     } else {
                         TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
                             let phase = timeline.date.timeIntervalSinceReferenceDate
                                 .truncatingRemainder(dividingBy: 2.6) / 2.6
                             ZStack {
-                                wave(phase)
-                                wave((phase + 0.5).truncatingRemainder(dividingBy: 1))
+                                wave(phase, color: Theme.wechat)
+                                wave((phase + 0.5).truncatingRemainder(dividingBy: 1), color: avatarColor)
                             }
                         }
                     }
@@ -51,10 +57,10 @@ struct OnlineAvatar: View {
             .allowsHitTesting(false)
     }
 
-    private func wave(_ phase: Double) -> some View {
+    private func wave(_ phase: Double, color: Color) -> some View {
         RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-            .stroke(Theme.wechat.opacity(0.45 * (1 - phase)), lineWidth: 1.5)
+            .stroke(color.opacity(0.45 * (1 - phase)), lineWidth: 1.5)
             .scaleEffect(1.04 + 0.28 * phase)
-            .shadow(color: Theme.wechat.opacity(0.15 * (1 - phase)), radius: 3)
+            .shadow(color: color.opacity(0.15 * (1 - phase)), radius: 3)
     }
 }

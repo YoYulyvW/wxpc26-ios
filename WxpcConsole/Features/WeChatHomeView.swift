@@ -182,8 +182,8 @@ struct WeChatHomeView: View {
     private func listRow(_ row: Row) -> some View {
         NavigationLink(destination: ForwardView(wxid: row.session.wxid)) {
             HStack(spacing: Theme.s3) {
-                AvatarView(urlString: row.session.raw["avatarUrl"]?.stringValue,
-                           name: row.session.title, size: 38)
+                OnlineAvatar(urlString: row.session.raw["avatarUrl"]?.stringValue,
+                             name: row.session.title, online: row.session.online, size: 38)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(row.session.title)
