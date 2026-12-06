@@ -63,7 +63,7 @@ struct ForwardView: View {
                 if let error = error { ErrorBanner(message: error) }
             }
             .padding(.horizontal, Theme.s4)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, 96)
         }
         .background(PaperBackground())
         .navigationTitle(wxid.isEmpty ? "转发与通知（全部）" : "转发 · " + wxid)

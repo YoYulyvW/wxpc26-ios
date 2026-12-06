@@ -22,19 +22,12 @@ final class AppSettings: ObservableObject {
     }
     @Published var updaterToken: String { didSet { Keychain.set(updaterToken, account: Keys.updaterToken) } }
 
-    /// 0 = 完全不透明，1 = 全透
-    @Published var tabTransparency: Double { didSet { defaults.set(tabTransparency, forKey: Keys.tabTransparency) } }
-    /// 0 = 极轻模糊，1 = 厚材质
-    @Published var tabBlur: Double { didSet { defaults.set(tabBlur, forKey: Keys.tabBlur) } }
-
     private enum Keys {
         static let baseURL = "wxpc.baseURL"
         static let updaterURL = "wxpc.updaterURL"
         static let updateManifest = "wxpc.updateManifest"
         static let apiToken = "apiToken"
         static let updaterToken = "updaterToken"
-        static let tabTransparency = "wxpc.tabTransparency"
-        static let tabBlur = "wxpc.tabBlur"
     }
 
     private init() {
@@ -44,8 +37,6 @@ final class AppSettings: ObservableObject {
             ?? "https://raw.githubusercontent.com/YoYulyvW/wxpc26-ios/main/app/latest.json"
         apiToken = (Keychain.get(Keys.apiToken) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         updaterToken = Keychain.get(Keys.updaterToken) ?? ""
-        tabTransparency = defaults.object(forKey: Keys.tabTransparency) as? Double ?? 0.55
-        tabBlur = defaults.object(forKey: Keys.tabBlur) as? Double ?? 0.35
     }
 
     var isInsecure: Bool {

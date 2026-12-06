@@ -53,7 +53,7 @@ struct DevicesView: View {
                 if let error = error { ErrorBanner(message: error) }
             }
             .padding(.horizontal, Theme.s4)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, 96)
         }
         .background(PaperBackground())
         .navigationTitle("设备管理")

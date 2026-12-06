@@ -85,7 +85,7 @@ struct ResumeView: View {
             }
             .padding(.horizontal, Theme.s4)
             .padding(.top, Theme.s2)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, 96)
         }
         .background(PaperBackground())
         .navigationTitle("会话续传")

@@ -26,7 +26,7 @@ struct ServerUpdateView: View {
                 if let result = result { Card { JSONTextView(value: result) } }
             }
             .padding(.horizontal, Theme.s4)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, 96)
         }
         .background(PaperBackground())
         .navigationTitle("网关程序更新")

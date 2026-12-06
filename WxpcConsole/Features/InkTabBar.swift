@@ -10,8 +10,8 @@ struct InkTabBar: View {
     let titles: [String]
     let icons: [String]
     /// 由上层显式传入，保证设置变更能立刻刷新真实标签栏。
-    var glassOpacity: Double = 0.55
-    var glassBlur: Double = 0.35
+    var glassOpacity: Double = 1.0
+    var glassBlur: Double = 0.0
 
     private let barHeight: CGFloat = 62
     private let itemHeight: CGFloat = 52

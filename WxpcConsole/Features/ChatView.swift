@@ -102,7 +102,7 @@ struct ChatView: View {
                 }
             }
             .padding(.horizontal, Theme.s4)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, 96)
         }
         .background(PaperBackground())
         .navigationTitle("发消息")

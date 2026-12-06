@@ -48,7 +48,7 @@ struct APIConsoleView: View {
                 }
             }
             .padding(.horizontal, Theme.s4)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, 96)
         }
         .background(PaperBackground())
         .searchable(text: $query, prompt: "接口路径或说明")
@@ -136,7 +136,7 @@ struct EndpointRunnerView: View {
                 }
             }
             .padding(.horizontal, Theme.s4)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, 96)
         }
         .background(PaperBackground())
         .navigationTitle(endpoint.path.split(separator: "/").last.map(String.init) ?? "接口")

@@ -100,7 +100,7 @@ struct UpdateView: View {
                 }
             }
             .padding(.horizontal, Theme.s4)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, 96)
         }
         .background(PaperBackground())
         .navigationTitle("应用更新")

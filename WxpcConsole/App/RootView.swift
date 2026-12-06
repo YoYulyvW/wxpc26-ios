@@ -2,7 +2,6 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var updater: AppUpdateManager
-    @EnvironmentObject private var settings: AppSettings
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var toast = ToastCenter.shared
 
@@ -32,17 +31,14 @@ struct RootView: View {
 
     var body: some View {
         pages
-            // Overlap the transparent bar with scrolling content, without a full-width backing.
-            .safeAreaInset(edge: .bottom, spacing: -72) {
+            .overlay(alignment: .bottom) {
                 InkTabBar(
                     index: Binding(
                         get: { tab.rawValue },
                         set: { tab = Tab(rawValue: $0) ?? .accounts }
                     ),
                     titles: Tab.allCases.map { $0.title },
-                    icons: Tab.allCases.map { $0.icon },
-                    glassOpacity: settings.tabTransparency,
-                    glassBlur: settings.tabBlur
+                    icons: Tab.allCases.map { $0.icon }
                 )
                 .padding(.horizontal, 20)
                 .padding(.bottom, 10)

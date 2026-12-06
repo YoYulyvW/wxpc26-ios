@@ -7,7 +7,6 @@ struct ProfileView: View {
     @State private var testing = false
     @State private var testResult: String?
     @State private var testOK = false
-    @State private var previewTab = 0
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
@@ -55,28 +54,6 @@ struct ProfileView: View {
                     }
                 }
 
-                Card {
-                    VStack(alignment: .leading, spacing: Theme.s3) {
-                        HStack {
-                            Text("标签栏玻璃")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Theme.ink2)
-                            Spacer()
-                            Button("重置") {
-                                settings.tabTransparency = 0.55
-                                settings.tabBlur = 0.35
-                                ToastCenter.shared.show("已恢复默认")
-                            }
-                            .font(Theme.label())
-                            .foregroundStyle(Theme.jade)
-                            .buttonStyle(.plain)
-                        }
-                        glassSlider("透明度", value: $settings.tabTransparency, hint: "越高越透")
-                        glassSlider("模糊度", value: $settings.tabBlur, hint: "越高越糊")
-                        glassPreview
-                    }
-                }
-
                 if settings.isInsecure { InsecureWarning() }
 
                 Card {
@@ -93,49 +70,11 @@ struct ProfileView: View {
             }
             .padding(.horizontal, Theme.s4)
             .padding(.top, Theme.s2)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, 96)
         }
         .background(PaperBackground())
         .navigationTitle("我")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func glassSlider(_ title: String, value: Binding<Double>, hint: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                Text(title).font(Theme.label()).foregroundStyle(Theme.ink3)
-                Text(hint).font(.system(size: 10)).foregroundStyle(Theme.ink3.opacity(0.75))
-                Spacer()
-                Text("\(Int((value.wrappedValue * 100).rounded()))%")
-                    .font(.system(size: 11).monospacedDigit())
-                    .foregroundStyle(Theme.ink2)
-            }
-            Slider(value: value, in: 0...1)
-                .tint(Theme.jade)
-        }
-    }
-
-    private var glassPreview: some View {
-        ZStack {
-            HStack(spacing: 10) {
-                ForEach(0..<3, id: \.self) { index in
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(index == 0 ? Theme.jade.opacity(0.30) : Theme.signal.opacity(0.18))
-                        .frame(height: 60)
-                }
-            }
-            .padding(.horizontal, Theme.s3)
-
-            InkTabBar(index: $previewTab,
-                      titles: ["账号", "网关", "设置"],
-                      icons: ["person.text.rectangle.fill", "server.rack", "gearshape.fill"],
-                      glassOpacity: settings.tabTransparency,
-                      glassBlur: settings.tabBlur)
-        }
-        .frame(height: 70)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .stroke(Theme.ruleSoft, lineWidth: 1))
     }
 
     private func test() {
