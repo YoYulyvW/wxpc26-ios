@@ -7,6 +7,7 @@ struct GatewayView: View {
 
     @State private var health: JSONValue?
     @State private var sysinfo: JSONValue?
+    @State private var devices: [JSONValue] = []
     @State private var error: String?
 
     var body: some View {
@@ -14,6 +15,7 @@ struct GatewayView: View {
             VStack(spacing: Theme.s3) {
                 statusCard
                 systemCard
+                devicesCard
                 if let error = error { ErrorBanner(message: error) }
                 Card(padding: Theme.s3) {
                     VStack(spacing: 0) {
@@ -82,6 +84,50 @@ struct GatewayView: View {
                 }
                 Button("刷新状态") { Task { await load() } }
                     .buttonStyle(GhostButtonStyle())
+            }
+        }
+    }
+
+    private var devicesCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.s3) {
+                HStack {
+                    Text("最近使用的设备")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.ink2)
+                    Spacer()
+                    NavigationLink(destination: DevicesView()) {
+                        Text("管理").font(.system(size: 12)).foregroundStyle(Theme.jade)
+                    }
+                }
+                if devices.isEmpty {
+                    Text("还没有缓存设备")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.ink3)
+                } else {
+                    ForEach(Array(devices.prefix(3).enumerated()), id: \.offset) { _, device in
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(device["nickname"]?.stringValue ?? device["wxid"]?.stringValue ?? "未知")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(Theme.ink)
+                                Text(device["deviceId"]?.stringValue ?? "—")
+                                    .font(.system(size: 10).monospacedDigit())
+                                    .foregroundStyle(Theme.ink3)
+                            }
+                            Spacer()
+                            NavigationLink(destination: LoginView(initialDeviceId: device["deviceId"]?.stringValue ?? "")) {
+                                Text("用此设备扫码")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(Theme.primaryText)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(Capsule().fill(Theme.primaryFill))
+                            }
+                        }
+                        InkDivider()
+                    }
+                }
             }
         }
     }
@@ -158,6 +204,15 @@ struct GatewayView: View {
                 health = nil
                 self.error = error.localizedDescription
             }
+        }
+
+        if let deviceData = try? await APIClient.shared.call(
+            path: "/api/Login/Devices", method: "GET",
+            base: settings.baseURLString, token: settings.apiToken) {
+            devices = deviceData["devices"]?.arrayValue
+                ?? deviceData["list"]?.arrayValue
+                ?? deviceData.arrayValue
+                ?? []
         }
 
         // 系统指标走更新器（9099），公开只读

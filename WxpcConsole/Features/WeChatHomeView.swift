@@ -12,7 +12,6 @@ struct WeChatHomeView: View {
     @State private var serverVersion = ""
     @State private var latencyMS = 0
     @State private var authFailed = false
-    @State private var devices: [JSONValue] = []
     @AppStorage("accounts.style") private var style = "card"
 
     struct Row: Identifiable {
@@ -50,7 +49,6 @@ struct WeChatHomeView: View {
                 ForEach(rows) { row in
                     if style == "list" { listRow(row) } else { card(row) }
                 }
-                devicesCard
                 if let error = error { ErrorBanner(message: error) }
             }
             .padding(.horizontal, Theme.s4)
@@ -144,54 +142,6 @@ struct WeChatHomeView: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .buttonStyle(.plain)
-    }
-
-    private var devicesCard: some View {
-        Card {
-            VStack(alignment: .leading, spacing: Theme.s3) {
-                HStack {
-                    Text("最近使用的设备")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.ink2)
-                    Spacer()
-                    NavigationLink(destination: DevicesView()) {
-                        Text("管理").font(.system(size: 12)).foregroundStyle(Theme.jade)
-                    }
-                }
-                if devices.isEmpty {
-                    Text("还没有缓存设备")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.ink3)
-                } else {
-                    ForEach(Array(devices.prefix(3).enumerated()), id: \.offset) { _, device in
-                        HStack(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(device["nickname"]?.stringValue ?? device["wxid"]?.stringValue ?? "未知")
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(Theme.ink)
-                                HStack(spacing: 6) {
-                                    Text(device["deviceId"]?.stringValue ?? "—")
-                                        .font(.system(size: 10).monospacedDigit())
-                                        .foregroundStyle(Theme.ink3)
-                                    if let saved = device["savedAt"]?.intValue {
-                                        Text(relative(saved))
-                                            .font(.system(size: 10))
-                                            .foregroundStyle(Theme.ink3)
-                                    }
-                                }
-                            }
-                            Spacer()
-                            NavigationLink(destination: LoginView(initialDeviceId: device["deviceId"]?.stringValue ?? "")) {
-                                Text("用这个设备扫码")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(Theme.jade)
-                            }
-                        }
-                        InkDivider()
-                    }
-                }
-            }
-        }
     }
 
     private func relative(_ timestamp: Int) -> String {
@@ -351,14 +301,6 @@ struct WeChatHomeView: View {
                 result.append(Row(session: session, heartbeat: hb))
             }
             rows = result
-            if let deviceData = try? await APIClient.shared.call(
-                path: "/api/Login/Devices", method: "GET",
-                base: settings.baseURLString, token: settings.apiToken) {
-                devices = deviceData["devices"]?.arrayValue
-                    ?? deviceData["list"]?.arrayValue
-                    ?? deviceData.arrayValue
-                    ?? []
-            }
             error = nil
         } catch {
             if !isCancelled(error) {

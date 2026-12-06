@@ -15,12 +15,14 @@ struct LoginView: View {
 
     @State private var ttl = "30m"
     @State private var snapshots: [JSONValue] = []
+    @State private var devices: [JSONValue] = []
     @State private var resumeMessage: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.s4) {
                 codeCard
+                devicesCard
                 if let qr = qr { qrCard(qr) }
                 resumeCard
                 if let error = error { ErrorBanner(message: error) }
@@ -56,6 +58,46 @@ struct LoginView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(busy)
+            }
+        }
+    }
+
+    private var devicesCard: some View {
+        Group {
+            if !devices.isEmpty {
+                Card {
+                    VStack(alignment: .leading, spacing: Theme.s3) {
+                        Text("最近使用的设备")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.ink2)
+                        ForEach(Array(devices.prefix(3).enumerated()), id: \.offset) { _, device in
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(device["nickname"]?.stringValue ?? device["wxid"]?.stringValue ?? "未知")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(Theme.ink)
+                                    Text(device["deviceId"]?.stringValue ?? "—")
+                                        .font(.system(size: 10).monospacedDigit())
+                                        .foregroundStyle(Theme.ink3)
+                                }
+                                Spacer()
+                                Button {
+                                    deviceId = device["deviceId"]?.stringValue ?? ""
+                                    ToastCenter.shared.show("已选中该设备")
+                                } label: {
+                                    Text("用此设备扫码")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(Theme.primaryText)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(Capsule().fill(Theme.primaryFill))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            InkDivider()
+                        }
+                    }
+                }
             }
         }
     }
@@ -220,10 +262,14 @@ struct LoginView: View {
         guard let data = try? await APIClient.shared.call(
             path: "/api/Login/Resume/List", method: "GET",
             base: settings.baseURLString, token: settings.apiToken) else { return }
-        if let list = data["snapshots"]?.arrayValue {
-            snapshots = list
-        } else if let list = data.arrayValue {
-            snapshots = list
+        snapshots = data["devices"]?.arrayValue
+            ?? data["snapshots"]?.arrayValue
+            ?? data.arrayValue
+            ?? []
+        if let deviceData = try? await APIClient.shared.call(
+            path: "/api/Login/Devices", method: "GET",
+            base: settings.baseURLString, token: settings.apiToken) {
+            devices = deviceData["devices"]?.arrayValue ?? []
         }
         if let current = data["ttl"]?.stringValue, !current.isEmpty {
             ttl = current

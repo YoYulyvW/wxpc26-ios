@@ -64,7 +64,7 @@ struct ResumeView: View {
                                         .font(.system(size: 11))
                                         .foregroundStyle(Theme.ink2)
                                     Spacer()
-                                    Text(item["expiresAt"]?.stringValue ?? "")
+                                    Text(expiry(item))
                                         .font(.system(size: 10).monospacedDigit())
                                         .foregroundStyle(Theme.ink3)
                                 }
@@ -101,6 +101,15 @@ struct ResumeView: View {
         return nick.isEmpty ? (wxid.isEmpty ? "未知账号" : wxid) : nick
     }
 
+    private func expiry(_ item: JSONValue) -> String {
+        if let ts = item["expiresAt"]?.doubleValue, ts > 0 {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "MM-dd HH:mm"
+            return "到期 " + formatter.string(from: Date(timeIntervalSince1970: ts))
+        }
+        return item["expiresAt"]?.stringValue ?? ""
+    }
+
     private func expired(_ item: JSONValue) -> Bool {
         if let value = item["expired"]?.boolValue { return value }
         return false
@@ -113,7 +122,10 @@ struct ResumeView: View {
             let data = try await APIClient.shared.call(
                 path: "/api/Login/Resume/List", method: "GET",
                 base: settings.baseURLString, token: settings.apiToken)
-            snapshots = data["snapshots"]?.arrayValue ?? data.arrayValue ?? []
+            snapshots = data["devices"]?.arrayValue
+                ?? data["snapshots"]?.arrayValue
+                ?? data.arrayValue
+                ?? []
             if let current = data["ttl"]?.stringValue, !current.isEmpty { ttl = current }
             error = nil
         } catch {
