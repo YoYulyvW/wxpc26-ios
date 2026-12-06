@@ -17,7 +17,9 @@ struct GatewayView: View {
                 if let error = error { ErrorBanner(message: error) }
                 Card(padding: Theme.s3) {
                     VStack(spacing: 0) {
-                        RowLink(icon: "qrcode", title: "会话与续传", detail: "出码 / 快照 / TTL") { LoginView() }
+                        RowLink(icon: "arrow.triangle.2.circlepath", title: "会话续传", detail: "快照 / TTL") { ResumeView() }
+                        InkDivider()
+                        RowLink(icon: "qrcode", title: "扫码登录", detail: "出码 / 轮询") { LoginView() }
                         InkDivider()
                         RowLink(icon: "iphone.gen3", title: "设备管理", detail: "备注 / 忘记") { DevicesView() }
                         InkDivider()

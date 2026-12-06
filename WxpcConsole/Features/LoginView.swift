@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct LoginView: View {
+    var initialDeviceId: String = ""
+
     @EnvironmentObject private var settings: AppSettings
 
     @State private var deviceId = ""
@@ -29,7 +31,10 @@ struct LoginView: View {
         .background(PaperBackground())
         .navigationTitle("登录")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await loadResume() }
+        .task {
+            if deviceId.isEmpty, !initialDeviceId.isEmpty { deviceId = initialDeviceId }
+            await loadResume()
+        }
         .onDisappear { pollTask?.cancel() }
     }
 

@@ -12,6 +12,8 @@ struct WeChatHomeView: View {
     @State private var serverVersion = ""
     @State private var latencyMS = 0
     @State private var authFailed = false
+    @State private var devices: [JSONValue] = []
+    @AppStorage("accounts.style") private var style = "card"
 
     struct Row: Identifiable {
         let session: Session
@@ -43,10 +45,12 @@ struct WeChatHomeView: View {
             VStack(spacing: Theme.s3) {
                 serverBar
                 stats
+                stylePicker
                 if rows.isEmpty && !loading { emptyState }
                 ForEach(rows) { row in
-                    card(row)
+                    if style == "list" { listRow(row) } else { card(row) }
                 }
+                devicesCard
                 if let error = error { ErrorBanner(message: error) }
             }
             .padding(.horizontal, Theme.s4)
@@ -56,6 +60,15 @@ struct WeChatHomeView: View {
         .background(PaperBackground())
         .navigationTitle("账号")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                NavigationLink(destination: LoginView()) {
+                    Image(systemName: "plus.circle")
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundStyle(Theme.ink)
+                }
+            }
+        }
         .refreshable { await load() }
         .task { await load() }
         .alert("退出这个账号？", isPresented: Binding(get: { pendingLogout != nil }, set: { if !$0 { pendingLogout = nil } })) {
@@ -91,6 +104,87 @@ struct WeChatHomeView: View {
         if authFailed { return "在线 · 鉴权失败（Token 不对）" }
         if !serverOnline { return "服务器连不上" }
         return "服务器在线 · v\(serverVersion) · \(latencyMS)ms"
+    }
+
+    private var stylePicker: some View {
+        Picker("显示", selection: $style) {
+            Text("卡片").tag("card")
+            Text("列表").tag("list")
+        }
+        .pickerStyle(.segmented)
+    }
+
+    private func listRow(_ row: Row) -> some View {
+        NavigationLink(destination: ForwardView(wxid: row.session.wxid)) {
+            HStack(spacing: Theme.s3) {
+                AvatarView(urlString: row.session.raw["avatarUrl"]?.stringValue,
+                           name: row.session.title, size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.session.title)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Theme.ink)
+                    Text(row.session.wxid)
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(Theme.ink3)
+                }
+                Spacer()
+                StatusPill(text: SessionState.label(row.session.state),
+                           color: row.session.online ? Theme.wechat : Theme.ink3)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.ink3)
+            }
+            .padding(.horizontal, Theme.s3)
+            .frame(height: 56)
+            .background(Theme.surface)
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                    .stroke(Theme.ruleSoft, lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var devicesCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.s3) {
+                HStack {
+                    Text("最近使用的设备")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.ink2)
+                    Spacer()
+                    NavigationLink(destination: DevicesView()) {
+                        Text("管理").font(.system(size: 12)).foregroundStyle(Theme.jade)
+                    }
+                }
+                if devices.isEmpty {
+                    Text("还没有缓存设备")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.ink3)
+                } else {
+                    ForEach(Array(devices.prefix(3).enumerated()), id: \.offset) { _, device in
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(device["nickname"]?.stringValue ?? device["wxid"]?.stringValue ?? "未知")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(Theme.ink)
+                                Text(device["deviceId"]?.stringValue ?? "—")
+                                    .font(.system(size: 10).monospacedDigit())
+                                    .foregroundStyle(Theme.ink3)
+                            }
+                            Spacer()
+                            NavigationLink(destination: LoginView(initialDeviceId: device["deviceId"]?.stringValue ?? "")) {
+                                Text("用这个设备扫码")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(Theme.jade)
+                            }
+                        }
+                        InkDivider()
+                    }
+                }
+            }
+        }
     }
 
     private var stats: some View {
@@ -242,6 +336,11 @@ struct WeChatHomeView: View {
                 result.append(Row(session: session, heartbeat: hb))
             }
             rows = result
+            if let deviceData = try? await APIClient.shared.call(
+                path: "/api/Login/Devices", method: "GET",
+                base: settings.baseURLString, token: settings.apiToken) {
+                devices = deviceData.arrayValue ?? deviceData["list"]?.arrayValue ?? []
+            }
             error = nil
         } catch {
             if !isCancelled(error) {

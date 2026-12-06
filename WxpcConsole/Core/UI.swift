@@ -241,8 +241,13 @@ struct AvatarView: View {
 
     var body: some View {
         Group {
-            if let urlString = urlString, let url = URL(string: urlString), !urlString.isEmpty {
-                RemoteImage(url: url)
+            if let urlString = urlString, !urlString.isEmpty {
+                let secure = urlString.replacingOccurrences(of: "http://", with: "https://")
+                if let url = URL(string: secure) {
+                    RemoteImage(url: url)
+                } else {
+                    fallback
+                }
             } else {
                 fallback
             }
