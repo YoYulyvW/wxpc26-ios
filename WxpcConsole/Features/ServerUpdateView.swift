@@ -204,7 +204,8 @@ struct ServerUpdateView: View {
                                                       body: data,
                                                       contentType: "application/gzip",
                                                       filename: file.lastPathComponent)
-                status = "更新完成：" + (result?["sha256"]?.stringValue.prefix(12).description ?? "")
+                let sha = result?["sha256"]?.stringValue ?? ""
+                status = "更新完成：" + String(sha.prefix(12))
                 ToastCenter.shared.show("网关程序已更新")
                 await refresh()
             } catch {
