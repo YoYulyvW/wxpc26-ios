@@ -76,12 +76,17 @@ jobs:
       - name: Publish raw update channel
         run: |
           set -euo pipefail
-          mkdir -p ipas app
           BUILD="${GITHUB_RUN_NUMBER}"
-          cp WxpcConsole.ipa "ipas/WxpcConsole-b${BUILD}.ipa"
-          cp WxpcConsole.ipa ipas/WxpcConsole.ipa
           SHA=$(shasum -a 256 WxpcConsole.ipa | awk '{print $1}')
           SIZE=$(stat -f%z WxpcConsole.ipa)
+          git config user.email ci@local
+          git config user.name ci
+          # 先对齐远端，避免并发推送被拒；产物随后重新生成
+          git fetch -q origin main
+          git reset --hard -q origin/main
+          mkdir -p ipas app
+          cp WxpcConsole.ipa "ipas/WxpcConsole-b${BUILD}.ipa"
+          cp WxpcConsole.ipa ipas/WxpcConsole.ipa
           python3 - "$SHA" "$SIZE" "$BUILD" "$GITHUB_SHA" <<'PY'
           import json, sys
           sha, size, build, commit = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
@@ -99,9 +104,6 @@ jobs:
           print(json.dumps(manifest, ensure_ascii=False))
           PY
           for f in $(ls -t ipas/WxpcConsole-b*.ipa 2>/dev/null | tail -n +4); do rm -f "$f"; done
-          git config user.email ci@local
-          git config user.name ci
-          git checkout -B main origin/main
           git add -f ipas app
           git commit -m "chore: publish ipa build ${BUILD} [skip ci]" || true
           git push origin main
