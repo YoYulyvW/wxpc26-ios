@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
-  "build": 45,
-  "notes": "CI build 45 (87939df)",
-  "ipa_url": "https://raw.githubusercontent.com/YoYulyvW/wxpc26-ios/main/ipas/WxpcConsole-b45.ipa",
+  "build": 46,
+  "notes": "CI build 46 (42f6839)",
+  "ipa_url": "https://raw.githubusercontent.com/YoYulyvW/wxpc26-ios/main/ipas/WxpcConsole-b46.ipa",
   "min_ios": "16.4",
-  "size": 675071,
-  "sha256": "84c9574698872cec0e7d3b558b0385722944b6b1c8b80f85fcd42460857403c3"
+  "size": 693551,
+  "sha256": "dfa94a9500ea85ef26621aade4f5a706de0bddb5d5c1bb7425523e5a401305c4"
 }
