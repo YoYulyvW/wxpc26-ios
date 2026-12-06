@@ -9,14 +9,19 @@ struct GatewayView: View {
     @State private var sysinfo: JSONValue?
     @State private var devices: [JSONValue] = []
     @State private var error: String?
+    @State private var frames: [Int: CGRect] = [:]
+    @State private var viewportHeight: CGFloat = 0
+
+    private var stackEnabled: Bool { StickyStackGeometry.overflows(frames, viewport: viewportHeight) }
 
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.s3) {
-                statusCard
-                systemCard
-                devicesCard
+                StickyStackItem(index: 0, frames: frames, enabled: stackEnabled, coordinateSpace: "gatewayViewport") { statusCard }
+                StickyStackItem(index: 1, frames: frames, enabled: stackEnabled, coordinateSpace: "gatewayViewport") { systemCard }
+                StickyStackItem(index: 2, frames: frames, enabled: stackEnabled, coordinateSpace: "gatewayViewport") { devicesCard }
                 if let error = error { ErrorBanner(message: error) }
+                StickyStackItem(index: 3, frames: frames, enabled: stackEnabled, coordinateSpace: "gatewayViewport") {
                 Card(padding: Theme.s3) {
                     VStack(spacing: 0) {
                         RowLink(icon: "arrow.triangle.2.circlepath", title: "会话续传", detail: "快照 / TTL") { ResumeView() }
@@ -30,6 +35,7 @@ struct GatewayView: View {
                         RowLink(icon: "shippingbox", title: "程序更新", detail: "tar.gz / 回滚") { ServerUpdateView() }
                     }
                 }
+                }
                 Text("网关本身的版本、会话、设备、转发都在这里；微信账号的操作在「账号」页。")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.ink3)
@@ -37,8 +43,14 @@ struct GatewayView: View {
             }
             .padding(.horizontal, Theme.s4)
             .padding(.top, Theme.s2)
-            .padding(.bottom, Theme.s5)
+            .padding(.bottom, stackEnabled ? max(400, viewportHeight) : Theme.s5)
         }
+        .coordinateSpace(name: "gatewayViewport")
+        .background(GeometryReader { geometry in
+            Color.clear.onAppear { viewportHeight = geometry.size.height }
+                .onChange(of: geometry.size.height) { viewportHeight = $0 }
+        })
+        .onPreferenceChange(AccountCardFramesKey.self) { frames = $0 }
         .background(PaperBackground())
         .navigationTitle("网关")
         .navigationBarTitleDisplayMode(.inline)

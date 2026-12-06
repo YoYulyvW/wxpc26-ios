@@ -22,6 +22,7 @@ struct WeChatHomeView: View {
     @State private var latencyMS = 0
     @State private var authFailed = false
     @State private var cardFrames: [Int: CGRect] = [:]
+    @State private var viewportHeight: CGFloat = 0
     @State private var devices: [JSONValue] = []
     @State private var editingRow: Row?
     @State private var remarkText = ""
@@ -55,7 +56,6 @@ struct WeChatHomeView: View {
     var body: some View {
         VStack(spacing: Theme.s3) {
             VStack(spacing: Theme.s3) {
-                serverBar
                 stats
                 stylePicker
             }
@@ -66,7 +66,12 @@ struct WeChatHomeView: View {
                 VStack(spacing: Theme.s3) {
                     if rows.isEmpty && !loading { emptyState }
                     if style == "list" {
-                        ForEach(rows) { row in listRow(row) }
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                            StickyStackItem(index: index, frames: cardFrames,
+                                enabled: listOverflows, coordinateSpace: "accountViewport") {
+                                listRow(row)
+                            }
+                        }
                     } else {
                         stackedCards
                     }
@@ -77,6 +82,11 @@ struct WeChatHomeView: View {
                 .padding(.bottom, stackRunway)
             }
             .coordinateSpace(name: "accountViewport")
+            .background(GeometryReader { geometry in
+                Color.clear.onAppear { viewportHeight = geometry.size.height }
+                    .onChange(of: geometry.size.height) { viewportHeight = $0 }
+            })
+            .onChange(of: style) { _ in cardFrames = [:] }
             .onPreferenceChange(AccountCardFramesKey.self) { cardFrames = $0 }
             .refreshable { await load() }
         }
@@ -106,6 +116,8 @@ struct WeChatHomeView: View {
                         .background(Capsule().fill(Theme.signal))
                     }
                     .buttonStyle(.plain)
+                } else {
+                    serverBar
                 }
             }
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -143,7 +155,6 @@ struct WeChatHomeView: View {
             Text(statusText)
                 .font(.system(size: 11).monospacedDigit())
                 .foregroundStyle(authFailed || !serverOnline ? Theme.signal : Theme.ink2)
-            Spacer()
             if settings.apiToken.isEmpty {
                 Text("未填 Token")
                     .font(.system(size: 10))
@@ -151,6 +162,7 @@ struct WeChatHomeView: View {
             }
         }
         .padding(.horizontal, 2)
+        .accessibilityLabel(statusText)
     }
 
     private var statusText: String {
@@ -247,8 +259,13 @@ struct WeChatHomeView: View {
         }
     }
 
+    private var listOverflows: Bool {
+        StickyStackGeometry.overflows(cardFrames, viewport: viewportHeight)
+    }
+
     private var stackRunway: CGFloat {
-        style == "list" ? 100 : max(400, cardFrames.values.map { $0.height }.max() ?? 400)
+        if style == "list" && !listOverflows { return 24 }
+        return max(400, cardFrames.values.map { $0.height }.max() ?? 400)
     }
 
     private func stackPinned(_ index: Int) -> CGFloat {
