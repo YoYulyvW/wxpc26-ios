@@ -123,8 +123,10 @@ struct InkField: View {
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
 
                 if pasteEnabled {
-                    PasteButton(payloadType: String.self) { string in
-                        text = string.trimmingCharacters(in: .whitespacesAndNewlines)
+                    PasteButton(payloadType: String.self) { strings in
+                        if let value = strings.first {
+                            text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
                     }
                     .labelStyle(.iconOnly)
                     .tint(Theme.ink)
