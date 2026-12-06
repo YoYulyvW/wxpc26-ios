@@ -1,143 +1,168 @@
 import SwiftUI
 
-/// 微信页：每个已登录微信号一张卡片，卡片上直接放工作台里的常用动作。
+/// 账号页：对齐前端卡片——心跳、收消息、转发、lastSync、uuid，以及刷新/转发/退出。
 struct WeChatHomeView: View {
     @EnvironmentObject private var settings: AppSettings
 
-    @State private var sessions: [Session] = []
+    @State private var rows: [Row] = []
     @State private var loading = false
     @State private var error: String?
-    @State private var pendingLogout: Session?
+    @State private var pendingLogout: Row?
+
+    struct Row: Identifiable {
+        let session: Session
+        var heartbeat: Heartbeat
+
+        var id: String { session.id }
+    }
+
+    struct Heartbeat {
+        var online = false
+        var count = 0
+        var nextInSec = 0
+        var total = 0
+        var pulls = 0
+        var failures = 0
+        var lastSyncScene = 0
+        var fwdEnabled = false
+        var fwdURL = ""
+        var fwdPosts = 0
+        var fwdOk = 0
+    }
+
+    private var onlineCount: Int { rows.filter { $0.session.online }.count }
+    private var failedCount: Int { rows.filter { ["failed", "expired", "stopped"].contains($0.session.state) }.count }
+    private var messageCount: Int { rows.reduce(0) { $0 + $1.heartbeat.total } }
 
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.s3) {
-                if sessions.isEmpty && !loading {
-                    emptyState
+                stats
+                if rows.isEmpty && !loading { emptyState }
+                ForEach(rows) { row in
+                    card(row)
                 }
-                ForEach(sessions) { session in
-                    card(session)
-                }
-                if let error = error {
-                    ErrorBanner(message: error)
-                }
+                if let error = error { ErrorBanner(message: error) }
             }
             .padding(.horizontal, Theme.s4)
             .padding(.top, Theme.s2)
             .padding(.bottom, Theme.s5)
         }
         .background(PaperBackground())
-        .navigationTitle("微信")
+        .navigationTitle("账号")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task { await load() }
         .alert("退出这个账号？", isPresented: Binding(get: { pendingLogout != nil }, set: { if !$0 { pendingLogout = nil } })) {
             Button("退出", role: .destructive) {
-                if let session = pendingLogout { logout(session) }
+                if let row = pendingLogout { logout(row.session) }
                 pendingLogout = nil
             }
             Button("取消", role: .cancel) { pendingLogout = nil }
         } message: {
-            Text("会通知服务端注销并删除续传快照。")
+            Text("会先给服务端发 logout，再停心跳并移除会话。")
         }
     }
 
-    private func card(_ session: Session) -> some View {
+    private var stats: some View {
         Card {
-            VStack(spacing: Theme.s3) {
+            HStack(spacing: 0) {
+                statTile("会话", "\(rows.count)", Theme.ink)
+                statTile("在线", "\(onlineCount)", Theme.wechat)
+                statTile("失效", "\(failedCount)", failedCount > 0 ? Theme.signal : Theme.ink3)
+                statTile("累计消息", "\(messageCount)", Theme.ink2)
+            }
+        }
+    }
+
+    private func statTile(_ label: String, _ value: String, _ tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.system(size: 10)).foregroundStyle(Theme.ink3)
+            Text(value)
+                .font(.system(size: 22, weight: .semibold).monospacedDigit())
+                .foregroundStyle(tint)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func card(_ row: Row) -> some View {
+        let session = row.session
+        let hb = row.heartbeat
+        return Card {
+            VStack(alignment: .leading, spacing: Theme.s3) {
                 HStack(spacing: Theme.s3) {
-                    AvatarView(urlString: session.raw["avatarUrl"]?.stringValue, name: session.title, size: 54)
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(session.title)
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(Theme.ink)
-                                .lineLimit(1)
-                            if session.online {
-                                Circle().fill(Theme.wechat).frame(width: 6, height: 6)
-                            }
-                        }
-                        Text(session.wxid.isEmpty ? "未取到 wxid" : session.wxid)
+                    AvatarView(urlString: session.raw["avatarUrl"]?.stringValue, name: session.title, size: 48)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(session.title)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                        Text(session.wxid)
                             .font(.system(size: 11).monospacedDigit())
                             .foregroundStyle(Theme.ink3)
-                            .lineLimit(1)
                     }
                     Spacer()
-                    Menu {
-                        Button("开启自动心跳") { heartbeat(session, on: true) }
-                        Button("关闭自动心跳") { heartbeat(session, on: false) }
-                        Button("续传会话") { resume(session) }
-                        Button("复制 deviceId") {
-                            UIPasteboard.general.string = session.deviceId
-                            ToastCenter.shared.show("deviceId 已复制")
-                        }
-                        Divider()
-                        Button("退出登录", role: .destructive) { pendingLogout = session }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 20, weight: .regular))
-                            .foregroundStyle(Theme.ink3)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
+                    StatusPill(text: SessionState.label(session.state),
+                               color: session.online ? Theme.wechat : Theme.ink3)
                 }
 
                 InkDivider()
 
-                HStack(spacing: 0) {
-                    metric("状态", SessionState.label(session.state),
-                           tint: session.online ? Theme.wechat : Theme.ink2)
-                    metric("设备", String(session.deviceId.suffix(8)), tint: Theme.ink2)
-                    metric("会话", session.uuid.isEmpty ? "—" : String(session.uuid.prefix(6)), tint: Theme.ink2)
+                VStack(spacing: 8) {
+                    HStack(alignment: .top, spacing: 0) {
+                        meta("deviceId", session.deviceId)
+                        meta("心跳", hb.online ? "#\(hb.count) · \(hb.nextInSec)s" : "—")
+                    }
+                    HStack(alignment: .top, spacing: 0) {
+                        meta("收消息", "总计 \(hb.total) · 拉取 \(hb.pulls)")
+                        meta("转发", hb.fwdEnabled ? "\(hb.fwdOk)/\(hb.fwdPosts)" : "未开启")
+                    }
+                    HStack(alignment: .top, spacing: 0) {
+                        meta("lastSync", hb.lastSyncScene > 0 ? "scene=\(hb.lastSyncScene)" : "—")
+                        meta("uuid", String(session.uuid.prefix(8)) + "…")
+                    }
                 }
 
                 HStack(spacing: Theme.s2) {
-                    NavigationLink(destination: ChatView(session: session)) {
-                        actionLabel("发消息", icon: "paperplane")
+                    Button("刷新") {
+                        Task {
+                            await load()
+                            ToastCenter.shared.show("已刷新")
+                        }
+                    }
+                    .buttonStyle(GhostButtonStyle())
+
+                    NavigationLink(destination: ForwardView(wxid: session.wxid)) {
+                        Text("转发")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 46)
+                            .background(Theme.surfaceSunken)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                                    .stroke(Theme.ruleSoft, lineWidth: 1)
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                     }
                     .buttonStyle(.plain)
 
-                    NavigationLink(destination: ContactsView()) {
-                        actionLabel("通讯录", icon: "person.2")
-                    }
-                    .buttonStyle(.plain)
-
-                    NavigationLink(destination: GroupsView(wxid: session.wxid)) {
-                        actionLabel("群聊", icon: "person.3")
-                    }
-                    .buttonStyle(.plain)
+                    Button("退出登录") { pendingLogout = row }
+                        .buttonStyle(SecondaryButtonStyle())
                 }
             }
         }
     }
 
-    private func metric(_ label: String, _ value: String, tint: Color) -> some View {
+    private func meta(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.system(size: 10))
-                .foregroundStyle(Theme.ink3)
+            Text(label).font(.system(size: 10)).foregroundStyle(Theme.ink3)
             Text(value)
                 .font(.system(size: 12, weight: .medium).monospacedDigit())
-                .foregroundStyle(tint)
+                .foregroundStyle(Theme.ink2)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func actionLabel(_ title: String, icon: String) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon).font(.system(size: 12, weight: .medium))
-            Text(title).font(.system(size: 13, weight: .medium))
-        }
-        .foregroundStyle(Theme.ink)
-        .frame(maxWidth: .infinity)
-        .frame(height: 40)
-        .background(Theme.surfaceSunken)
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                .stroke(Theme.ruleSoft, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     private var emptyState: some View {
@@ -159,7 +184,7 @@ struct WeChatHomeView: View {
             .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 80)
+        .padding(.top, 70)
     }
 
     @MainActor
@@ -169,7 +194,13 @@ struct WeChatHomeView: View {
             let data = try await APIClient.shared.call(
                 path: "/api/Login/List", method: "GET",
                 base: settings.baseURLString, token: settings.apiToken)
-            sessions = Session.list(from: data)
+            let sessions = Session.list(from: data)
+            var result: [Row] = []
+            for session in sessions {
+                let hb = await heartbeat(for: session)
+                result.append(Row(session: session, heartbeat: hb))
+            }
+            rows = result
             error = nil
         } catch {
             if !isCancelled(error) { self.error = error.localizedDescription }
@@ -177,32 +208,26 @@ struct WeChatHomeView: View {
         loading = false
     }
 
-    private func heartbeat(_ session: Session, on: Bool) {
-        Task { @MainActor in
-            do {
-                let path = on ? "/api/Login/AutoHeartBeat" : "/api/Login/CloseAutoHeartBeat"
-                _ = try await APIClient.shared.call(
-                    path: path, body: ["uuid": session.uuid, "intervalSec": 30],
-                    base: settings.baseURLString, token: settings.apiToken)
-                ToastCenter.shared.show(on ? "已开启自动心跳" : "已关闭自动心跳")
-            } catch {
-                ToastCenter.shared.show(error.localizedDescription, error: true)
-            }
+    private func heartbeat(for session: Session) async -> Heartbeat {
+        guard let data = try? await APIClient.shared.call(
+            path: "/api/Login/HeartBeat", method: "GET",
+            query: ["wxid": session.uuid],
+            base: settings.baseURLString, token: settings.apiToken) else {
+            return Heartbeat()
         }
-    }
-
-    private func resume(_ session: Session) {
-        Task { @MainActor in
-            do {
-                _ = try await APIClient.shared.call(
-                    path: "/api/Login/Resume/Start", body: ["deviceId": session.deviceId],
-                    base: settings.baseURLString, token: settings.apiToken)
-                ToastCenter.shared.show("已发起续传")
-                await load()
-            } catch {
-                ToastCenter.shared.show(error.localizedDescription, error: true)
-            }
-        }
+        var hb = Heartbeat()
+        hb.online = data["heartbeat"]?["online"]?.boolValue ?? false
+        hb.count = data["heartbeat"]?["count"]?.intValue ?? 0
+        hb.nextInSec = data["heartbeat"]?["nextInSec"]?.intValue ?? 0
+        hb.total = data["receive"]?["total"]?.intValue ?? 0
+        hb.pulls = data["receive"]?["pulls"]?.intValue ?? 0
+        hb.failures = data["receive"]?["failures"]?.intValue ?? 0
+        hb.lastSyncScene = data["receive"]?["lastSyncScene"]?.intValue ?? 0
+        hb.fwdEnabled = data["forward"]?["enabled"]?.boolValue ?? false
+        hb.fwdURL = data["forward"]?["url"]?.stringValue ?? ""
+        hb.fwdPosts = data["forward"]?["posts"]?.intValue ?? 0
+        hb.fwdOk = data["forward"]?["ok"]?.intValue ?? 0
+        return hb
     }
 
     private func logout(_ session: Session) {

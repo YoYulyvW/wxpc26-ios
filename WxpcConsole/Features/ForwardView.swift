@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ForwardView: View {
+    var wxid: String = ""
+
     @EnvironmentObject private var settings: AppSettings
 
     @State private var forwardURL = ""
@@ -66,7 +68,7 @@ struct ForwardView: View {
     private func readForward() {
         Task { @MainActor in
             guard let data = try? await APIClient.shared.call(
-                path: "/api/Msg/GetForward", body: ["wxid": ""],
+                path: "/api/Msg/GetForward", body: ["wxid": wxid],
                 base: settings.baseURLString, token: settings.apiToken) else { return }
             forwardURL = data["url"]?.stringValue ?? ""
             forwardToken = data["token"]?.stringValue ?? ""
@@ -78,7 +80,7 @@ struct ForwardView: View {
             do {
                 _ = try await APIClient.shared.call(
                     path: "/api/Msg/SetForward",
-                    body: ["wxid": "", "url": forwardURL, "token": forwardToken, "timeoutSec": 10],
+                    body: ["wxid": wxid, "url": forwardURL, "token": forwardToken, "timeoutSec": 10],
                     base: settings.baseURLString, token: settings.apiToken)
                 message = forwardURL.isEmpty ? "已关闭转发" : "转发已保存"
                 ToastCenter.shared.show(forwardURL.isEmpty ? "已关闭转发" : "转发已保存")

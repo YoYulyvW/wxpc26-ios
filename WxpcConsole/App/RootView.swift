@@ -10,12 +10,11 @@ struct RootView: View {
 
     /// 四个页签按「账号 / 联系人 / 工具 / 设置」分区，去掉重复入口。
     enum Tab: Int, CaseIterable, Hashable {
-        case accounts, contacts, gateway, settings
+        case accounts, gateway, settings
 
         var title: String {
             switch self {
             case .accounts: return "账号"
-            case .contacts: return "通讯录"
             case .gateway: return "网关"
             case .settings: return "设置"
             }
@@ -24,7 +23,6 @@ struct RootView: View {
         var icon: String {
             switch self {
             case .accounts: return "person.text.rectangle.fill"
-            case .contacts: return "person.2.fill"
             case .gateway: return "server.rack"
             case .settings: return "gearshape.fill"
             }
@@ -62,7 +60,6 @@ struct RootView: View {
     private var pages: some View {
         ZStack {
             if mounted.contains(.accounts) { page(WeChatHomeView(), .accounts) }
-            if mounted.contains(.contacts) { page(ContactsView(), .contacts) }
             if mounted.contains(.gateway) { page(GatewayView(), .gateway) }
             if mounted.contains(.settings) { page(ProfileView(), .settings) }
         }
