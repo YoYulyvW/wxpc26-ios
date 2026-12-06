@@ -257,7 +257,7 @@ struct WeChatHomeView: View {
                     }
                     HStack(alignment: .top, spacing: 0) {
                         meta("lastSync", hb.lastSyncScene > 0 ? "scene=\(hb.lastSyncScene)" : "—")
-                        meta("uuid", String(session.uuid.prefix(8)) + "…")
+                        meta("uuid", String(session.uuid.prefix(8)) + "…", copyValue: session.uuid)
                     }
                 }
 
