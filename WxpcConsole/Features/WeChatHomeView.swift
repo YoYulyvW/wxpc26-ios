@@ -117,13 +117,28 @@ struct WeChatHomeView: View {
             HStack(spacing: Theme.s3) {
                 AvatarView(urlString: row.session.raw["avatarUrl"]?.stringValue,
                            name: row.session.title, size: 38)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.session.title)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Theme.ink)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(row.session.title)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                        if row.session.online {
+                            Circle().fill(Theme.wechat).frame(width: 5, height: 5)
+                        }
+                    }
                     Text(row.session.wxid)
-                        .font(.system(size: 11).monospacedDigit())
+                        .font(.system(size: 10).monospacedDigit())
                         .foregroundStyle(Theme.ink3)
+                        .lineLimit(1)
+                    HStack(spacing: 8) {
+                        Text("心跳 " + (row.heartbeat.online ? "#\(row.heartbeat.count) · \(row.heartbeat.nextInSec)s" : "—"))
+                        Text("收 \(row.heartbeat.total)/\(row.heartbeat.pulls)")
+                        Text(row.heartbeat.fwdEnabled ? "转发 \(row.heartbeat.fwdOk)/\(row.heartbeat.fwdPosts)" : "转发 未开启")
+                    }
+                    .font(.system(size: 10).monospacedDigit())
+                    .foregroundStyle(Theme.ink2)
+                    .lineLimit(1)
                 }
                 Spacer()
                 StatusPill(text: SessionState.label(row.session.state),
@@ -133,7 +148,7 @@ struct WeChatHomeView: View {
                     .foregroundStyle(Theme.ink3)
             }
             .padding(.horizontal, Theme.s3)
-            .frame(height: 56)
+            .frame(height: 74)
             .background(Theme.surface)
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
