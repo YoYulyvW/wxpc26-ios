@@ -220,14 +220,16 @@ struct WeChatHomeView: View {
     private func load() async {
         loading = true
         let start = Date()
-        if let health = try? await APIClient.shared.call(
-            path: "/healthz", method: "GET",
-            base: settings.baseURLString, token: settings.apiToken) {
+        do {
+            let health = try await APIClient.shared.call(
+                path: "/healthz", method: "GET",
+                base: settings.baseURLString, token: settings.apiToken)
             serverOnline = true
             serverVersion = health["version"]?.stringValue ?? ""
             latencyMS = Int(Date().timeIntervalSince(start) * 1000)
-        } else {
-            serverOnline = false
+        } catch {
+            // 下拉刷新会把上一个请求取消，-999 不能当成“连不上”
+            if !isCancelled(error) { serverOnline = false }
         }
         do {
             let data = try await APIClient.shared.call(

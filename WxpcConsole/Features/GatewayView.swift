@@ -1,16 +1,19 @@
 import SwiftUI
+import Foundation
 
 /// 网关控制面：状态、续传、设备、转发、程序更新。
 struct GatewayView: View {
     @EnvironmentObject private var settings: AppSettings
 
     @State private var health: JSONValue?
+    @State private var sysinfo: JSONValue?
     @State private var error: String?
 
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.s3) {
                 statusCard
+                systemCard
                 if let error = error { ErrorBanner(message: error) }
                 Card(padding: Theme.s3) {
                     VStack(spacing: 0) {
@@ -81,6 +84,66 @@ struct GatewayView: View {
         }
     }
 
+    private var systemCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.s3) {
+                HStack {
+                    Text("系统")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.ink2)
+                    Spacer()
+                    Text(sysinfo?["hostname"]?.stringValue ?? "")
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(Theme.ink3)
+                }
+                metricRow("CPU", value: String(format: "%.1f%%", sysinfo?["cpu_percent"]?.doubleValue ?? 0),
+                          detail: "\(sysinfo?["cores"]?.intValue ?? 0) 核")
+                metricRow("内存", value: bytes(sysinfo?["mem_used_kb"]?.doubleValue.map { $0 * 1024 }),
+                          detail: String(format: "%.0f%%", sysinfo?["mem_percent"]?.doubleValue ?? 0))
+                metricRow("磁盘", value: bytes(sysinfo?["disk_used"]?.doubleValue),
+                          detail: String(format: "%.0f%%", sysinfo?["disk_percent"]?.doubleValue ?? 0))
+                metricRow("负载", value: String(format: "%.2f / %.2f / %.2f",
+                                               sysinfo?["load1"]?.doubleValue ?? 0,
+                                               sysinfo?["load5"]?.doubleValue ?? 0,
+                                               sysinfo?["load15"]?.doubleValue ?? 0),
+                          detail: "1/5/15 分钟")
+                metricRow("运行", value: uptime(sysinfo?["uptime_sec"]?.intValue ?? 0), detail: "")
+            }
+        }
+    }
+
+    private func metricRow(_ label: String, value: String, detail: String) -> some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.ink3)
+                .frame(width: 36, alignment: .leading)
+            Text(value)
+                .font(.system(size: 13, weight: .medium).monospacedDigit())
+                .foregroundStyle(Theme.ink)
+            Spacer()
+            Text(detail)
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(Theme.ink3)
+        }
+    }
+
+    private func bytes(_ value: Double?) -> String {
+        guard let value = value else { return "—" }
+        let gb = value / 1_073_741_824
+        if gb >= 1 { return String(format: "%.1f GB", gb) }
+        return String(format: "%.0f MB", value / 1_048_576)
+    }
+
+    private func uptime(_ seconds: Int) -> String {
+        let days = seconds / 86400
+        let hours = (seconds % 86400) / 3600
+        let minutes = (seconds % 3600) / 60
+        if days > 0 { return "\(days) 天 \(hours) 小时" }
+        if hours > 0 { return "\(hours) 小时 \(minutes) 分" }
+        return "\(minutes) 分"
+    }
+
     @MainActor
     private func load() async {
         do {
@@ -93,6 +156,15 @@ struct GatewayView: View {
                 health = nil
                 self.error = error.localizedDescription
             }
+        }
+
+        // 系统指标走更新器（9099），公开只读
+        var components = URLComponents(string: settings.updaterURLString.trimmedSlash + "/api/sysinfo")
+        components?.queryItems = [URLQueryItem(name: "ts", value: String(Int(Date().timeIntervalSince1970)))]
+        if let url = components?.url,
+           let (data, _) = try? await URLSession.shared.data(from: url),
+           let object = try? JSONSerialization.jsonObject(with: data) {
+            sysinfo = JSONValue(any: object)
         }
     }
 }
