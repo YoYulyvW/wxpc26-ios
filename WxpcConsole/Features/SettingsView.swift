@@ -21,6 +21,8 @@ struct ProfileView: View {
                     VStack(spacing: 0) {
                         RowLink(icon: "arrow.down.circle", title: "应用更新",
                                 detail: updater.hasUpdate ? "有新版本" : updater.currentVersion) { UpdateView() }
+                        InkDivider()
+                        RowLink(icon: "shippingbox", title: "网关程序更新", detail: "tar.gz / 回滚") { ServerUpdateView() }
                     }
                 }
 

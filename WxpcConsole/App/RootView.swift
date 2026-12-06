@@ -32,7 +32,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            pages
+            pages.padding(.bottom, 76)
             InkTabBar(
                 index: Binding(
                     get: { tab.rawValue },
@@ -67,9 +67,6 @@ struct RootView: View {
     private func page<V: View>(_ content: V, _ tag: Tab) -> some View {
         NavigationStack {
             content
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: 76)
         }
         .opacity(tab == tag ? 1 : 0)
         .allowsHitTesting(tab == tag)

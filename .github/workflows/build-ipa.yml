@@ -25,6 +25,12 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Bump build number
+        run: |
+          BUILD="${{ github.run_number }}"
+          perl -pi -e 's/CURRENT_PROJECT_VERSION: "\d+"/CURRENT_PROJECT_VERSION: "'"$BUILD"'"/' project.yml
+          grep -n 'CURRENT_PROJECT_VERSION' project.yml
+
       - name: Generate project
         run: xcodegen generate
 
@@ -53,6 +59,7 @@ jobs:
           /usr/bin/codesign --force --deep --sign - \
             --entitlements WxpcConsole/Resources/WxpcConsole.entitlements \
             Payload/WxpcConsole.app
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/WxpcConsole.app/Info.plist
           zip -qry WxpcConsole.ipa Payload
           shasum -a 256 WxpcConsole.ipa | tee sha256.txt
           ls -lh WxpcConsole.ipa
@@ -70,18 +77,20 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ipas app
+          BUILD="${GITHUB_RUN_NUMBER}"
+          cp WxpcConsole.ipa "ipas/WxpcConsole-b${BUILD}.ipa"
           cp WxpcConsole.ipa ipas/WxpcConsole.ipa
           SHA=$(shasum -a 256 WxpcConsole.ipa | awk '{print $1}')
           SIZE=$(stat -f%z WxpcConsole.ipa)
-          python3 - "$SHA" "$SIZE" "${GITHUB_RUN_NUMBER}" <<'PY'
+          python3 - "$SHA" "$SIZE" "$BUILD" "$GITHUB_SHA" <<'PY'
           import json, sys
-          sha, size, build = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+          sha, size, build, commit = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
           base = 'https://raw.githubusercontent.com/YoYulyvW/wxpc26-ios/main'
           manifest = {
               'version': '1.0.0',
               'build': build,
-              'notes': 'CI build %d (%s)' % (build, sys.argv[4][:7] if len(sys.argv) > 4 else ''),
-              'ipa_url': base + '/ipas/WxpcConsole.ipa',
+              'notes': 'CI build %d (%s)' % (build, commit[:7]),
+              'ipa_url': base + '/ipas/WxpcConsole-b%d.ipa' % build,
               'min_ios': '16.4',
               'size': size,
               'sha256': sha,
@@ -89,11 +98,12 @@ jobs:
           json.dump(manifest, open('app/latest.json', 'w'), ensure_ascii=False, indent=2)
           print(json.dumps(manifest, ensure_ascii=False))
           PY
+          for f in $(ls -t ipas/WxpcConsole-b*.ipa 2>/dev/null | tail -n +4); do rm -f "$f"; done
           git config user.email ci@local
           git config user.name ci
           git checkout -B main origin/main
           git add -f ipas app
-          git commit -m "chore: publish ipa build ${GITHUB_RUN_NUMBER} [skip ci]" || true
+          git commit -m "chore: publish ipa build ${BUILD} [skip ci]" || true
           git push origin main
 
       - name: Publish build log on failure

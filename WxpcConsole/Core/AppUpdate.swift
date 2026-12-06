@@ -46,6 +46,18 @@ final class AppUpdateManager: ObservableObject {
         return url
     }
 
+    /// raw.githubusercontent 有 CDN 缓存，带时间戳才能拿到最新清单。
+    private func request(for url: URL) -> URLRequest {
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        var items = components?.queryItems ?? []
+        items.append(URLQueryItem(name: "ts", value: String(Int(Date().timeIntervalSince1970))))
+        components?.queryItems = items
+        var request = URLRequest(url: components?.url ?? url)
+        request.timeoutInterval = 12
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        return request
+    }
+
     var hasUpdate: Bool {
         guard let latest = latest else { return false }
         if latest.build != currentBuild { return latest.build > currentBuild }
@@ -64,10 +76,7 @@ final class AppUpdateManager: ObservableObject {
             lastChecked = Date()
         }
         do {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 12
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await URLSession.shared.data(for: request(for: url))
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 throw APIError(message: "更新服务返回异常")
             }
@@ -81,10 +90,7 @@ final class AppUpdateManager: ObservableObject {
     /// 回到前台静默检查：失败不打扰，成功才更新状态。
     func checkSilently() async {
         guard !checking, !downloading, manifestURL != nil else { return }
-        var request = URLRequest(url: manifestURL!)
-        request.timeoutInterval = 8
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await URLSession.shared.data(for: request(for: manifestURL!)),
               let http = response as? HTTPURLResponse, http.statusCode == 200,
               let info = try? Self.decodeManifest(data) else { return }
         latest = info
