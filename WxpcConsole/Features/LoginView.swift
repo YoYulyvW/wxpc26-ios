@@ -183,6 +183,7 @@ struct LoginView: View {
                 }
                 qr = result
                 state = result.state
+                ToastCenter.shared.show(result.image != nil ? "二维码已生成" : "出码失败", error: result.image == nil)
                 if result.image != nil {
                     startPolling(uuid: result.uuid)
                 } else if let message = result.error {

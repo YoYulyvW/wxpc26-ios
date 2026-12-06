@@ -23,7 +23,7 @@ struct ForwardView: View {
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.ink2)
                         InkField(title: "回调地址（留空 = 关闭）", text: $forwardURL, placeholder: "https://example.com/wx/hook")
-                        InkField(title: "Token", text: $forwardToken, placeholder: "", secure: true)
+                        InkField(title: "Token", text: $forwardToken, placeholder: "可选")
                         HStack(spacing: Theme.s3) {
                             Button("读取") { readForward() }.buttonStyle(GhostButtonStyle())
                             Button("保存") { saveForward() }.buttonStyle(GhostButtonStyle())
@@ -36,7 +36,7 @@ struct ForwardView: View {
                         Text("Telegram 掉线通知")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.ink2)
-                        InkField(title: "Bot Token", text: $botToken, placeholder: "123456:AA…", secure: true)
+                        InkField(title: "Bot Token", text: $botToken, placeholder: "123456:AA…")
                         InkField(title: "Chat ID", text: $chatId, placeholder: "123456789")
                         InkField(title: "代理（可选）", text: $proxy, placeholder: "socks5://127.0.0.1:1080")
                         HStack(spacing: Theme.s3) {
@@ -72,6 +72,7 @@ struct ForwardView: View {
                 base: settings.baseURLString, token: settings.apiToken) else { return }
             forwardURL = data["url"]?.stringValue ?? ""
             forwardToken = data["token"]?.stringValue ?? ""
+            ToastCenter.shared.show("已读取转发配置")
         }
     }
 
@@ -98,6 +99,7 @@ struct ForwardView: View {
             botToken = data["botToken"]?.stringValue ?? ""
             chatId = data["chatId"]?.stringValue ?? data["userId"]?.stringValue ?? ""
             proxy = data["proxy"]?.stringValue ?? ""
+            ToastCenter.shared.show("已读取 Telegram 配置")
         }
     }
 

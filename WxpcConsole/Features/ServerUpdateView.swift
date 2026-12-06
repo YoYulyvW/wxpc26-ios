@@ -73,7 +73,12 @@ struct ServerUpdateView: View {
                 if let service = version?["service"]?.stringValue {
                     KeyValueRow(key: "服务状态", value: service)
                 }
-                Button("刷新状态") { Task { await refresh() } }
+                Button("刷新状态") {
+                    Task {
+                        await refresh()
+                        ToastCenter.shared.show("状态已刷新")
+                    }
+                }
                     .buttonStyle(GhostButtonStyle())
             }
         }

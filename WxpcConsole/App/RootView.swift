@@ -47,9 +47,12 @@ struct RootView: View {
         .overlay(alignment: .top) {
             if let message = toast.message {
                 ToastView(text: message, isError: toast.isError)
+                    .padding(.top, 6)
                     .transition(.move(edge: .top).combined(with: .opacity))
+                    .zIndex(1000)
             }
         }
+        .zIndex(1)
         .animation(.spring(response: 0.32, dampingFraction: 0.82), value: toast.message)
         .onAppear { Task { await updater.checkSilently() } }
         .onChange(of: scenePhase) { phase in
