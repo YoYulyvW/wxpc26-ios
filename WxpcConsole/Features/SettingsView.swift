@@ -1,7 +1,6 @@
 import SwiftUI
-import UIKit
 
-struct SettingsView: View {
+struct ProfileView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var updater: AppUpdateManager
 
@@ -18,13 +17,23 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.s4) {
+                Card(padding: Theme.s3) {
+                    VStack(spacing: 0) {
+                        RowLink(icon: "person.crop.rectangle.stack", title: "账号管理", detail: "") { SessionsView() }
+                        InkDivider()
+                        RowLink(icon: "qrcode", title: "扫码登录", detail: "") { LoginView() }
+                        InkDivider()
+                        RowLink(icon: "arrow.down.circle", title: "应用更新", detail: updater.currentVersion) { UpdateView() }
+                    }
+                }
+
                 Card {
                     VStack(alignment: .leading, spacing: Theme.s3) {
                         Text("服务器").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
                         InkField(title: "地址", text: $settings.baseURLString, placeholder: "http://192.168.1.30:8088")
                         InkField(title: "API Token", text: $settings.apiToken, placeholder: "conf/app.conf 的 apitoken", secure: true)
                         Button {
-                            testConnection()
+                            test()
                         } label: {
                             HStack(spacing: 8) {
                                 if testing { ProgressView().tint(Theme.primaryText) }
@@ -43,42 +52,26 @@ struct SettingsView: View {
 
                 Card {
                     VStack(alignment: .leading, spacing: Theme.s3) {
-                        Text("应用更新").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
-                        InkField(title: "更新清单地址", text: $settings.updateManifestURL,
+                        Text("更新源").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
+                        InkField(title: "清单地址", text: $settings.updateManifestURL,
                                  placeholder: "http://192.168.1.30:9099/api/app/latest")
-                        NavigationLink(destination: UpdateView()) {
-                            HStack {
-                                Text("检查更新")
-                                    .font(.system(size: 15, weight: .medium))
-                                Spacer()
-                                Text(updater.hasUpdate ? "有新版本" : updater.currentVersion)
-                                    .font(Theme.label())
-                                    .foregroundStyle(updater.hasUpdate ? Theme.signal : Theme.ink3)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(Theme.ink3)
-                            }
-                            .frame(height: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                        Text("也可以填 GitHub Release 地址：https://api.github.com/repos/YoYulyvW/wxpc26-ios/releases/latest")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.ink3)
                     }
                 }
 
-                if settings.isInsecure {
-                    InsecureWarning()
-                }
+                if settings.isInsecure { InsecureWarning() }
 
                 Card {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("关于").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
-                        KeyValueRow(key: "应用版本", value: appVersion)
+                        KeyValueRow(key: "版本", value: appVersion)
                         KeyValueRow(key: "系统", value: UIDevice.current.systemVersion)
                         KeyValueRow(key: "设备", value: UIDevice.current.model)
-                        Text("令牌保存在 Keychain，不随备份迁移；接口请求不走缓存、不存 Cookie。")
+                        Text("令牌存 Keychain，不随备份迁移；请求不走缓存、不存 Cookie。")
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.ink3)
-                            .padding(.top, 2)
                     }
                 }
             }
@@ -87,11 +80,11 @@ struct SettingsView: View {
             .padding(.bottom, Theme.s5)
         }
         .background(PaperBackground())
-        .navigationTitle("设置")
+        .navigationTitle("我")
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func testConnection() {
+    private func test() {
         testing = true
         testResult = nil
         Task { @MainActor in
@@ -100,8 +93,7 @@ struct SettingsView: View {
                 let data = try await APIClient.shared.call(
                     path: "/healthz", method: "GET",
                     base: settings.baseURLString, token: "")
-                let version = data["version"]?.stringValue ?? "?"
-                testResult = "连通，服务版本 " + version
+                testResult = "连通，服务版本 " + (data["version"]?.stringValue ?? "?")
                 testOK = true
                 Haptic.success()
             } catch {

@@ -14,6 +14,7 @@ enum Theme {
     static let ruleSoft = dyn(0xDCD5C2, 0x2B3030)
     static let signal = dyn(0xBF3A28, 0xE25843)
     static let jade = dyn(0x1D5C4E, 0x63B79B)
+    static let wechat = dyn(0x07C160, 0x3DDC84)
     static let ice = dyn(0x8FAEB6, 0x8FB6BE)
     static let primaryFill = dyn(0x17191A, 0x2A3031)
     static let primaryText = dyn(0xFAF7EF, 0xEDEAE2)

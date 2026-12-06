@@ -4,29 +4,29 @@ struct RootView: View {
     @EnvironmentObject private var updater: AppUpdateManager
     @Environment(\.scenePhase) private var scenePhase
 
-    @State private var tab: Tab = .dashboard
-    @State private var mounted: Set<Tab> = [.dashboard]
+    @State private var tab: Tab = .wechat
+    @State private var mounted: Set<Tab> = [.wechat]
 
     enum Tab: Int, CaseIterable, Hashable {
-        case dashboard, login, sessions, contacts, settings
+        case wechat, contacts, groups, tools, profile
 
         var title: String {
             switch self {
-            case .dashboard: return "控制台"
-            case .login: return "登录"
-            case .sessions: return "会话"
+            case .wechat: return "微信"
             case .contacts: return "通讯录"
-            case .settings: return "设置"
+            case .groups: return "群聊"
+            case .tools: return "工具"
+            case .profile: return "我"
             }
         }
 
         var icon: String {
             switch self {
-            case .dashboard: return "rectangle.3.group"
-            case .login: return "qrcode"
-            case .sessions: return "bubble.left.and.bubble.right"
-            case .contacts: return "person.2"
-            case .settings: return "gearshape"
+            case .wechat: return "bubble.left.and.bubble.right.fill"
+            case .contacts: return "person.2.fill"
+            case .groups: return "person.3.fill"
+            case .tools: return "square.grid.2x2.fill"
+            case .profile: return "person.crop.circle.fill"
             }
         }
     }
@@ -37,7 +37,7 @@ struct RootView: View {
             InkTabBar(
                 index: Binding(
                     get: { tab.rawValue },
-                    set: { tab = Tab(rawValue: $0) ?? .dashboard }
+                    set: { tab = Tab(rawValue: $0) ?? .wechat }
                 ),
                 titles: Tab.allCases.map { $0.title },
                 icons: Tab.allCases.map { $0.icon }
@@ -46,24 +46,19 @@ struct RootView: View {
             .padding(.bottom, 1)
         }
         .background(PaperBackground())
-        .onAppear {
-            Task { await updater.checkSilently() }
-        }
+        .onAppear { Task { await updater.checkSilently() } }
         .onChange(of: scenePhase) { phase in
-            if phase == .active {
-                Task { await updater.checkSilently() }
-            }
+            if phase == .active { Task { await updater.checkSilently() } }
         }
     }
 
-    /// 页面首次进入才挂载，之后常驻：切 tab 不丢输入与滚动位置。
     private var pages: some View {
         ZStack {
-            if mounted.contains(.dashboard) { page(DashboardView(), .dashboard) }
-            if mounted.contains(.login) { page(LoginView(), .login) }
-            if mounted.contains(.sessions) { page(SessionsView(), .sessions) }
+            if mounted.contains(.wechat) { page(WeChatHomeView(), .wechat) }
             if mounted.contains(.contacts) { page(ContactsView(), .contacts) }
-            if mounted.contains(.settings) { page(SettingsView(), .settings) }
+            if mounted.contains(.groups) { page(GroupsView(), .groups) }
+            if mounted.contains(.tools) { page(ToolsView(), .tools) }
+            if mounted.contains(.profile) { page(ProfileView(), .profile) }
         }
         .onChange(of: tab) { value in
             mounted.insert(value)
