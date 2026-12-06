@@ -210,11 +210,20 @@ struct LoginView: View {
                             Text(snapshotName(item))
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
-                            Text(item["deviceId"]?.stringValue ?? "未知设备")
-                                .font(.system(size: 13, weight: .medium).monospaced())
-                            Text(snapshotExpiry(item))
-                                .font(Theme.label())
-                                .foregroundStyle(Theme.ink3)
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(item["deviceId"]?.stringValue ?? "未知设备")
+                                    .font(.system(size: 12, weight: .medium).monospaced())
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                Spacer(minLength: 4)
+                                Text(snapshotExpiry(item))
+                                    .font(.system(size: 10).monospacedDigit())
+                                    .foregroundStyle(Theme.ink3)
+                                    .multilineTextAlignment(.trailing)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         InkDivider()
                     }
