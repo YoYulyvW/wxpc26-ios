@@ -22,7 +22,7 @@ struct UpdateView: View {
                                 .foregroundStyle(Theme.ink3)
                         }
                         InkField(title: "更新清单", text: $settings.updateManifestURL,
-                                 placeholder: "http://192.168.1.30:9099/api/app/latest")
+                                 placeholder: "https://raw.githubusercontent.com/…/app/latest.json")
                         Button {
                             Task { await updater.check() }
                         } label: {

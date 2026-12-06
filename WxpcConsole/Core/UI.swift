@@ -94,47 +94,30 @@ struct InkField: View {
     @Binding var text: String
     var placeholder: String = ""
     var secure: Bool = false
-    /// 长按菜单在某些自签环境下会被系统剪贴板授权挡住，这里给一个系统级粘贴控件兜底。
-    var pasteEnabled: Bool = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(Theme.label())
                 .foregroundStyle(Theme.ink3)
-            HStack(spacing: 8) {
-                Group {
-                    if secure {
-                        SecureField(placeholder, text: $text)
-                    } else {
-                        TextField(placeholder, text: $text)
-                    }
-                }
-                .font(.system(size: 15, weight: .medium))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled(true)
-                .padding(.horizontal, 12)
-                .frame(height: 44)
-                .background(Theme.surfaceSunken)
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                        .stroke(Theme.ruleSoft, lineWidth: 1)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-
-                if pasteEnabled {
-                    PasteButton(payloadType: String.self) { strings in
-                        if let value = strings.first {
-                            text = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                        }
-                    }
-                    .labelStyle(.iconOnly)
-                    .tint(Theme.ink)
-                    .frame(width: 44, height: 44)
-                    .background(Theme.surfaceSunken)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            Group {
+                if secure {
+                    SecureField(placeholder, text: $text)
+                } else {
+                    TextField(placeholder, text: $text)
                 }
             }
+            .font(.system(size: 15, weight: .medium))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled(true)
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .background(Theme.surfaceSunken)
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                    .stroke(Theme.ruleSoft, lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
 }

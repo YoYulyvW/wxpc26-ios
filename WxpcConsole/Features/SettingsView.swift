@@ -31,7 +31,7 @@ struct ProfileView: View {
                     VStack(alignment: .leading, spacing: Theme.s3) {
                         Text("服务器").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
                         InkField(title: "地址", text: $settings.baseURLString, placeholder: "http://192.168.1.30:8088")
-                        InkField(title: "API Token", text: $settings.apiToken, placeholder: "conf/app.conf 的 apitoken", secure: true)
+                        InkField(title: "API Token", text: $settings.apiToken, placeholder: "conf/app.conf 的 apitoken")
                         Button {
                             test()
                         } label: {
@@ -54,8 +54,8 @@ struct ProfileView: View {
                     VStack(alignment: .leading, spacing: Theme.s3) {
                         Text("更新源").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
                         InkField(title: "清单地址", text: $settings.updateManifestURL,
-                                 placeholder: "http://192.168.1.30:9099/api/app/latest")
-                        Text("也可以填 GitHub Release 地址：https://api.github.com/repos/YoYulyvW/wxpc26-ios/releases/latest")
+                                 placeholder: "https://raw.githubusercontent.com/…/app/latest.json")
+                        Text("默认走 GitHub raw 直连；要换成本地更新器就填 http://192.168.1.30:9099/api/app/latest")
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.ink3)
                     }

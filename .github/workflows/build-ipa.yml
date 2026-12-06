@@ -42,18 +42,6 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log
 
-      - name: Publish build log on failure
-        if: failure()
-        run: |
-          set +e
-          git config user.email ci@local
-          git config user.name ci
-          git checkout -B ci-logs
-          cp build.log ci-build.log 2>/dev/null || echo 'no build.log' > ci-build.log
-          git add -A
-          git commit -m "ci log ${GITHUB_RUN_NUMBER}" || true
-          git push -f origin ci-logs
-
       - name: Package IPA
         run: |
           set -euo pipefail
@@ -65,8 +53,6 @@ jobs:
           /usr/bin/codesign --force --deep --sign - \
             --entitlements WxpcConsole/Resources/WxpcConsole.entitlements \
             Payload/WxpcConsole.app
-          echo '---- entitlements ----'
-          /usr/bin/codesign -d --entitlements :- Payload/WxpcConsole.app || true
           zip -qry WxpcConsole.ipa Payload
           shasum -a 256 WxpcConsole.ipa | tee sha256.txt
           ls -lh WxpcConsole.ipa
@@ -80,32 +66,44 @@ jobs:
             sha256.txt
           retention-days: 30
 
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Publish raw update channel
         run: |
           set -euo pipefail
-          TAG="v${APP_VERSION}-b${GITHUB_RUN_NUMBER}"
+          mkdir -p ipas app
+          cp WxpcConsole.ipa ipas/WxpcConsole.ipa
           SHA=$(shasum -a 256 WxpcConsole.ipa | awk '{print $1}')
-          NOTES=$(printf 'sha256: %s\nCI build %s (%s)' "$SHA" "$GITHUB_RUN_NUMBER" "${GITHUB_SHA:0:7}")
-          gh release create "$TAG" WxpcConsole.ipa \
-            --title "wxpc26 控制台 ${APP_VERSION} (build ${GITHUB_RUN_NUMBER})" \
-            --notes "$NOTES" \
-            --target "$GITHUB_SHA"
-          echo "released $TAG"
+          SIZE=$(stat -f%z WxpcConsole.ipa)
+          python3 - "$SHA" "$SIZE" "${GITHUB_RUN_NUMBER}" <<'PY'
+          import json, sys
+          sha, size, build = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+          base = 'https://raw.githubusercontent.com/YoYulyvW/wxpc26-ios/main'
+          manifest = {
+              'version': '1.0.0',
+              'build': build,
+              'notes': 'CI build %d (%s)' % (build, sys.argv[4][:7] if len(sys.argv) > 4 else ''),
+              'ipa_url': base + '/ipas/WxpcConsole.ipa',
+              'min_ios': '16.4',
+              'size': size,
+              'sha256': sha,
+          }
+          json.dump(manifest, open('app/latest.json', 'w'), ensure_ascii=False, indent=2)
+          print(json.dumps(manifest, ensure_ascii=False))
+          PY
+          git config user.email ci@local
+          git config user.name ci
+          git add ipas app
+          git commit -m "chore: publish ipa build ${GITHUB_RUN_NUMBER} [skip ci]" || true
+          git pull --rebase origin main
+          git push origin HEAD:main
 
-      - name: Publish to update channel
-        if: env.DIST_URL != ''
-        env:
-          DIST_URL: ${{ secrets.WXPC_DIST_URL }}
-          DIST_TOKEN: ${{ secrets.WXPC_DIST_TOKEN }}
+      - name: Publish build log on failure
+        if: failure()
         run: |
-          set -euo pipefail
-          BUILD="${{ github.run_number }}"
-          NOTES="CI build $BUILD (${{ github.sha }})"
-          ENCODED=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$NOTES")
-          curl -sS -X POST --data-binary @WxpcConsole.ipa \
-            -H "X-Update-Token: $DIST_TOKEN" \
-            -H 'Content-Type: application/octet-stream' \
-            "$DIST_URL/api/app/publish?version=$APP_VERSION&build=$BUILD&notes=$ENCODED&min_ios=16.4" | tee publish.json
-          python3 -c 'import json;d=json.load(open("publish.json"));assert d.get("Code")==0, d;print("published:", d["Data"]["ipa_url"])'
+          set +e
+          git config user.email ci@local
+          git config user.name ci
+          git checkout -B ci-logs
+          cp build.log ci-build.log 2>/dev/null || echo 'no build.log' > ci-build.log
+          git add -A
+          git commit -m "ci log ${GITHUB_RUN_NUMBER}" || true
+          git push -f origin ci-logs
