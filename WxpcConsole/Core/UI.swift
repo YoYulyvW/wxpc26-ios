@@ -140,6 +140,134 @@ struct InkField: View {
     }
 }
 
+/// 可折叠卡片：默认收起，标题右侧显示摘要，点一下展开。
+struct CollapsibleCard<Content: View>: View {
+    let title: String
+    /// 收起时右侧显示的状态：已连接 / 连接失败 / 未配置
+    var statusText: String = ""
+    var statusColor: Color = Theme.ink3
+    @Binding var expanded: Bool
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.s3) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) { expanded.toggle() }
+                    Haptic.tap()
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(title)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.ink2)
+                        Spacer(minLength: 8)
+                        if !statusText.isEmpty && !expanded {
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(statusColor)
+                                    .frame(width: 5, height: 5)
+                                Text(statusText)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(statusColor)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.ink3)
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                    }
+                    .frame(height: 30)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if expanded {
+                    content
+                }
+            }
+        }
+    }
+}
+
+/// Token 输入：平时脱敏只读，点「显示」看全量，点「编辑」才进普通键盘（不用密码键盘）。
+struct MaskedTokenField: View {
+    let title: String
+    @Binding var text: String
+    var placeholder: String = ""
+
+    @State private var editing = false
+    @State private var revealed = false
+
+    private var masked: String {
+        guard !text.isEmpty else { return "未设置" }
+        if text.count <= 10 { return String(repeating: "•", count: max(6, text.count)) }
+        return text.prefix(4) + String(repeating: "•", count: 8) + text.suffix(4)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(Theme.label())
+                .foregroundStyle(Theme.ink3)
+
+            if editing {
+                HStack(spacing: 8) {
+                    TextField(placeholder, text: $text)
+                        .font(.system(size: 14, weight: .medium).monospacedDigit())
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled(true)
+                        .padding(.horizontal, 12)
+                        .frame(height: 44)
+                        .background(Theme.surfaceSunken)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                                .stroke(Theme.ruleSoft, lineWidth: 1)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    Button("完成") {
+                        editing = false
+                        Haptic.tap()
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.jade)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Text(revealed ? text : masked)
+                        .font(.system(size: 13, weight: .medium).monospacedDigit())
+                        .foregroundStyle(text.isEmpty ? Theme.ink3 : Theme.ink)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 8)
+                    if !text.isEmpty {
+                        Button(revealed ? "隐藏" : "显示") {
+                            revealed.toggle()
+                            Haptic.tap()
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.ink3)
+                    }
+                    Button("编辑") {
+                        editing = true
+                        revealed = false
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.jade)
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 44)
+                .background(Theme.surfaceSunken)
+                .overlay(
+                    RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                        .stroke(Theme.ruleSoft, lineWidth: 1)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
+        }
+    }
+}
+
 struct JSONTextView: View {
     let value: JSONValue
     @State private var copied = false

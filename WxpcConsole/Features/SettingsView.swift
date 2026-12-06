@@ -7,6 +7,9 @@ struct ProfileView: View {
     @State private var testing = false
     @State private var testResult: String?
     @State private var testOK = false
+    @State private var serverExpanded = false
+    @State private var serverStatus = "未配置"
+    @State private var serverStatusColor: Color = Theme.ink3
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
@@ -31,11 +34,13 @@ struct ProfileView: View {
                     }
                 }
 
-                Card {
+                CollapsibleCard(title: "服务器",
+                                statusText: serverStatus,
+                                statusColor: serverStatusColor,
+                                expanded: $serverExpanded) {
                     VStack(alignment: .leading, spacing: Theme.s3) {
-                        Text("服务器").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
                         InkField(title: "地址", text: $settings.baseURLString, placeholder: "http://192.168.1.30:8088")
-                        InkField(title: "API Token", text: $settings.apiToken, placeholder: "conf/app.conf 的 apitoken")
+                        MaskedTokenField(title: "API Token", text: $settings.apiToken, placeholder: "conf/app.conf 的 apitoken")
                         Button {
                             test()
                         } label: {
@@ -75,6 +80,28 @@ struct ProfileView: View {
         .background(PaperBackground())
         .navigationTitle("我")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await probe() }
+    }
+
+    /// 收起态只给结论：已连接 / 连接失败 / 未配置
+    private func probe() async {
+        let base = settings.baseURLString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !base.isEmpty else {
+            serverStatus = "未配置"
+            serverStatusColor = Theme.ink3
+            return
+        }
+        do {
+            _ = try await APIClient.shared.call(
+                path: "/healthz", method: "GET",
+                base: base, token: settings.apiToken)
+            serverStatus = "已连接"
+            serverStatusColor = Theme.wechat
+        } catch {
+            if isCancelled(error) { return }
+            serverStatus = "连接失败"
+            serverStatusColor = Theme.signal
+        }
     }
 
     private func test() {
@@ -88,10 +115,14 @@ struct ProfileView: View {
                     base: settings.baseURLString, token: settings.apiToken)
                 testResult = "连通，服务版本 " + (data["version"]?.stringValue ?? "?")
                 testOK = true
+                serverStatus = "已连接"
+                serverStatusColor = Theme.wechat
                 ToastCenter.shared.show("连接正常")
             } catch {
                 testResult = error.localizedDescription
                 testOK = false
+                serverStatus = "连接失败"
+                serverStatusColor = Theme.signal
             }
         }
     }

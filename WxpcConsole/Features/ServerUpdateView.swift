@@ -14,6 +14,9 @@ struct ServerUpdateView: View {
     @State private var pickedFile: URL?
     @State private var showRollbackConfirm = false
     @State private var status: String?
+    @State private var updaterExpanded = false
+    @State private var updaterStatus = "未配置"
+    @State private var updaterStatusColor: Color = Theme.ink3
 
     var body: some View {
         ScrollView {
@@ -85,13 +88,13 @@ struct ServerUpdateView: View {
     }
 
     private var connectionCard: some View {
-        Card {
+        CollapsibleCard(title: "更新器",
+                        statusText: updaterStatus,
+                        statusColor: updaterStatusColor,
+                        expanded: $updaterExpanded) {
             VStack(alignment: .leading, spacing: Theme.s3) {
-                Text("更新器")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.ink2)
                 InkField(title: "地址", text: $settings.updaterURLString, placeholder: "http://192.168.1.30:9099")
-                InkField(title: "X-Update-Token", text: $settings.updaterToken, placeholder: "/etc/wxpc26-updater/token")
+                MaskedTokenField(title: "X-Update-Token", text: $settings.updaterToken, placeholder: "/etc/wxpc26-updater/token")
                 Text("只有带 token 才能上传、回滚；清单与安装包是公开只读的。")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.ink3)
@@ -173,6 +176,13 @@ struct ServerUpdateView: View {
     }
 
     private func refresh() async {
+        if settings.updaterURLString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            updaterStatus = "未配置"
+            updaterStatusColor = Theme.ink3
+            version = nil
+            history = nil
+            return
+        }
         do {
             version = try await UpdaterClient.call("/version",
                                                   base: settings.updaterURLString,
@@ -181,10 +191,14 @@ struct ServerUpdateView: View {
                                                    base: settings.updaterURLString,
                                                    token: settings.updaterToken)
             error = nil
+            updaterStatus = "已连接"
+            updaterStatusColor = Theme.wechat
         } catch {
             version = nil
             history = nil
             self.error = error.localizedDescription
+            updaterStatus = "连接失败"
+            updaterStatusColor = Theme.signal
         }
     }
 
