@@ -4,3 +4,7 @@ DerivedData/
 *.xcworkspace
 .DS_Store
 xcuserdata/
+Payload/
+build.log
+sha256.txt
+/WxpcConsole.ipa

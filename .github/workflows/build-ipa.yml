@@ -91,10 +91,10 @@ jobs:
           PY
           git config user.email ci@local
           git config user.name ci
-          git add ipas app
+          git checkout -B main origin/main
+          git add -f ipas app
           git commit -m "chore: publish ipa build ${GITHUB_RUN_NUMBER} [skip ci]" || true
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git push origin main
 
       - name: Publish build log on failure
         if: failure()
@@ -102,8 +102,9 @@ jobs:
           set +e
           git config user.email ci@local
           git config user.name ci
-          git checkout -B ci-logs
+          git checkout --orphan ci-logs-tmp
+          git rm -rf . >/dev/null 2>&1
           cp build.log ci-build.log 2>/dev/null || echo 'no build.log' > ci-build.log
-          git add -A
+          git add -f ci-build.log
           git commit -m "ci log ${GITHUB_RUN_NUMBER}" || true
-          git push -f origin ci-logs
+          git push -f origin HEAD:ci-logs
