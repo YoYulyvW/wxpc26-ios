@@ -45,9 +45,9 @@ entitlements（`WxpcConsole/Resources/WxpcConsole.entitlements`）：
 - `get-task-allow`、`com.apple.security.network.client/server`
 - `com.apple.developer.networking.wifi-info`、`com.apple.developer.networking.multicast`
 - `keychain-access-groups`、`com.apple.security.application-groups`
-- `platform-application`、`com.apple.private.security.no-sandbox`、`com.apple.private.skip-library-validation`
-
-这些私有权限只有 TrollStore 这类签名替换才给得动；App Store 签名会直接拒。
+不加 `platform-application` / `no-sandbox` / `skip-library-validation`：
+带上这些特权后系统会跳过剪贴板 TCC 授权，输入框长按"粘贴"会静默失效。
+每个输入框右侧另配 `PasteButton`，即使剪贴板授权被挡也能一键填入。
 
 ## 更新渠道
 
