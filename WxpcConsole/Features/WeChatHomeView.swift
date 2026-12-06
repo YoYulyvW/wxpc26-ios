@@ -1,5 +1,13 @@
 import SwiftUI
 
+struct ScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
 
 /// 账号页：对齐前端卡片——心跳、收消息、转发、lastSync、uuid，以及刷新/转发/退出。
 struct WeChatHomeView: View {
@@ -213,21 +221,30 @@ struct WeChatHomeView: View {
         }
     }
 
-    /// 卡片模式：UIScrollView 提供真实滚动量，按固定卡高算每张卡的钉住与缩放。
+    /// 卡片模式：顶部 marker 读滚动量，按估算卡高算钉住与缩放。
     private var stackedCards: some View {
-        OffsetScrollView(offset: $scrollOffset) {
+        ScrollView(showsIndicators: false) {
             VStack(spacing: 12) {
+                GeometryReader { proxy in
+                    Color.clear.preference(
+                        key: ScrollOffsetKey.self,
+                        value: -proxy.frame(in: .named("cardStack")).minY
+                    )
+                }
+                .frame(height: 0)
+
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     card(row)
-                        .frame(height: 380)
                         .scaleEffect(stackScale(index), anchor: .top)
-                        .offset(y: stackPinned(index) + (stackPinned(index) / 380) * (1 - stackScale(index)) * 260)
+                        .offset(y: stackPinned(index) + (stackPinned(index) / 392) * (1 - stackScale(index)) * 200)
                         .zIndex(Double(index))
                 }
             }
             .padding(.horizontal, Theme.s4)
             .padding(.bottom, 160)
         }
+        .coordinateSpace(name: "cardStack")
+        .onPreferenceChange(ScrollOffsetKey.self) { scrollOffset = $0 }
     }
 
     private func stackPinned(_ index: Int) -> CGFloat {
@@ -237,7 +254,7 @@ struct WeChatHomeView: View {
     private func stackScale(_ index: Int) -> CGFloat {
         let remaining = CGFloat(max(rows.count - index - 1, 0))
         let target = pow(0.94, remaining)
-        let progress = min(stackPinned(index) / 380, 1)
+        let progress = min(stackPinned(index) / 392, 1)
         let t = max(0, (progress - 1.0 / 3.0) / (2.0 / 3.0))
         return 1 - (1 - target) * t
     }
@@ -523,4 +540,3 @@ struct WeChatHomeView: View {
         }
     }
 }
-
