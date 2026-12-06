@@ -81,7 +81,7 @@ struct ForwardView: View {
                     body: ["wxid": "", "url": forwardURL, "token": forwardToken, "timeoutSec": 10],
                     base: settings.baseURLString, token: settings.apiToken)
                 message = forwardURL.isEmpty ? "已关闭转发" : "转发已保存"
-                Haptic.success()
+                ToastCenter.shared.show(forwardURL.isEmpty ? "已关闭转发" : "转发已保存")
             } catch {
                 self.error = error.localizedDescription
             }
@@ -107,7 +107,7 @@ struct ForwardView: View {
                     body: ["botToken": botToken, "chatId": chatId, "userId": chatId, "proxy": proxy],
                     base: settings.baseURLString, token: settings.apiToken)
                 message = "Telegram 设置已保存"
-                Haptic.success()
+                ToastCenter.shared.show("Telegram 设置已保存")
             } catch {
                 self.error = error.localizedDescription
             }
@@ -123,6 +123,7 @@ struct ForwardView: View {
                     path: "/api/Msg/TestTelegram", body: [:],
                     base: settings.baseURLString, token: settings.apiToken)
                 message = "测试消息已发出"
+                ToastCenter.shared.show("测试消息已发出")
             } catch {
                 self.error = error.localizedDescription
             }

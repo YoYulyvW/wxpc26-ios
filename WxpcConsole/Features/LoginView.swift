@@ -90,12 +90,14 @@ struct LoginView: View {
                 HStack(spacing: Theme.s3) {
                     Button("复制二维码") {
                         UIPasteboard.general.image = qr.image
-                        Haptic.tap()
+                        ToastCenter.shared.show("二维码已复制到剪贴板")
                     }
                     .buttonStyle(GhostButtonStyle())
                     Button("停止轮询") {
                         pollTask?.cancel()
                         pollTask = nil
+                        state = "stopped"
+                        ToastCenter.shared.show("已停止轮询")
                     }
                     .buttonStyle(GhostButtonStyle())
                 }
@@ -140,7 +142,12 @@ struct LoginView: View {
                         .font(Theme.label())
                         .foregroundStyle(Theme.jade)
                 }
-                Button("刷新快照") { Task { await loadResume() } }
+                Button("刷新快照") {
+                    Task {
+                        await loadResume()
+                        ToastCenter.shared.show("快照已刷新")
+                    }
+                }
                     .buttonStyle(GhostButtonStyle())
             }
         }
@@ -224,7 +231,7 @@ struct LoginView: View {
                     path: "/api/Login/Resume/TTL", body: ["ttl": ttl],
                     base: settings.baseURLString, token: settings.apiToken)
                 resumeMessage = "已保存：\(ttl)"
-                Haptic.success()
+                ToastCenter.shared.show("有效期已保存：\(ttl)")
             } catch {
                 self.error = error.localizedDescription
             }

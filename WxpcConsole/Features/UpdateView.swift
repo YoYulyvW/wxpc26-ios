@@ -24,7 +24,10 @@ struct UpdateView: View {
                         InkField(title: "更新清单", text: $settings.updateManifestURL,
                                  placeholder: "https://raw.githubusercontent.com/…/app/latest.json")
                         Button {
-                            Task { await updater.check() }
+                            Task {
+                                await updater.check()
+                                ToastCenter.shared.show(updater.hasUpdate ? "发现新版本" : "已是最新版本")
+                            }
                         } label: {
                             HStack(spacing: 8) {
                                 if updater.checking { ProgressView().tint(Theme.primaryText) }
@@ -58,7 +61,10 @@ struct UpdateView: View {
                             }
                             if updater.hasUpdate {
                                 Button {
-                                    Task { await updater.downloadAndInstall() }
+                                    Task {
+                                        await updater.downloadAndInstall()
+                                        ToastCenter.shared.show(updater.errorText == nil ? "已交给 TrollStore 安装" : "安装失败", error: updater.errorText != nil)
+                                    }
                                 } label: {
                                     HStack(spacing: 8) {
                                         if updater.downloading { ProgressView().tint(Theme.primaryText) }

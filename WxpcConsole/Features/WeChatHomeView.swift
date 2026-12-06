@@ -100,7 +100,7 @@ struct WeChatHomeView: View {
             sessions = Session.list(from: data)
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            if !isCancelled(error) { self.error = error.localizedDescription }
         }
         loading = false
     }

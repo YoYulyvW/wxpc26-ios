@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var updater: AppUpdateManager
     @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var toast = ToastCenter.shared
 
     @State private var tab: Tab = .wechat
     @State private var mounted: Set<Tab> = [.wechat]
@@ -45,6 +46,13 @@ struct RootView: View {
             .padding(.bottom, 1)
         }
         .background(PaperBackground())
+        .overlay(alignment: .top) {
+            if let message = toast.message {
+                ToastView(text: message, isError: toast.isError)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.32, dampingFraction: 0.82), value: toast.message)
         .onAppear { Task { await updater.checkSilently() } }
         .onChange(of: scenePhase) { phase in
             if phase == .active { Task { await updater.checkSilently() } }

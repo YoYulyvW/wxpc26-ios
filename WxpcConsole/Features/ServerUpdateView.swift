@@ -205,7 +205,7 @@ struct ServerUpdateView: View {
                                                       contentType: "application/gzip",
                                                       filename: file.lastPathComponent)
                 status = "更新完成：" + (result?["sha256"]?.stringValue.prefix(12).description ?? "")
-                Haptic.success()
+                ToastCenter.shared.show("网关程序已更新")
                 await refresh()
             } catch {
                 self.error = error.localizedDescription
@@ -223,6 +223,7 @@ struct ServerUpdateView: View {
                                                       base: settings.updaterURLString,
                                                       token: settings.updaterToken)
                 status = "已回滚"
+                ToastCenter.shared.show("已回滚到上一版")
                 await refresh()
             } catch {
                 self.error = error.localizedDescription

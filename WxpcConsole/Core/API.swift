@@ -3,7 +3,15 @@ import Foundation
 struct APIError: LocalizedError, Identifiable {
     let id = UUID()
     let message: String
+    var cancelled: Bool = false
     var errorDescription: String? { message }
+}
+
+/// 下拉刷新被打断时 URLSession 会抛 -999，不该当成错误提示。
+func isCancelled(_ error: Error) -> Bool {
+    if let api = error as? APIError { return api.cancelled }
+    if let urlError = error as? URLError, urlError.code == .cancelled { return true }
+    return false
 }
 
 extension String {
@@ -68,6 +76,7 @@ final class APIClient {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
+            if isCancelled(error) { throw APIError(message: "已取消", cancelled: true) }
             throw APIError(message: "网络错误：\(error.localizedDescription)")
         }
 

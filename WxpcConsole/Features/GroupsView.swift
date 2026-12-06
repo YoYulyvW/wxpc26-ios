@@ -90,7 +90,7 @@ struct GroupsView: View {
             groups = all.filter { qid($0).contains("@chatroom") }
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            if !isCancelled(error) { self.error = error.localizedDescription }
         }
         loading = false
     }
@@ -148,7 +148,7 @@ struct GroupDetailView: View {
                 result = try await APIClient.shared.call(
                     path: path, body: body,
                     base: settings.baseURLString, token: settings.apiToken)
-                Haptic.tap()
+                ToastCenter.shared.show("已完成")
             } catch {
                 self.error = error.localizedDescription
             }

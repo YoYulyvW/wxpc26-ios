@@ -155,7 +155,7 @@ struct ContactsView: View {
             }
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            if !isCancelled(error) { self.error = error.localizedDescription }
         }
         loading = false
     }

@@ -131,7 +131,7 @@ struct ChatView: View {
                     base: settings.baseURLString, token: settings.apiToken)
                 result = "已发送（msgId " + (data["msgId"]?.stringValue ?? data["newMsgId"]?.stringValue ?? "—") + "）"
                 content = ""
-                Haptic.success()
+                ToastCenter.shared.show("消息已发送")
             } catch {
                 self.error = error.localizedDescription
             }
@@ -151,7 +151,7 @@ struct ChatView: View {
                 result = "图片已发送"
                 imagePreview = nil
                 imageBase64 = nil
-                Haptic.success()
+                ToastCenter.shared.show("图片已发送")
             } catch {
                 self.error = error.localizedDescription
             }

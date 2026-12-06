@@ -83,7 +83,7 @@ struct ProfileView: View {
                     base: settings.baseURLString, token: "")
                 testResult = "连通，服务版本 " + (data["version"]?.stringValue ?? "?")
                 testOK = true
-                Haptic.success()
+                ToastCenter.shared.show("连接正常")
             } catch {
                 testResult = error.localizedDescription
                 testOK = false
