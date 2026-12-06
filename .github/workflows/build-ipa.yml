@@ -30,6 +30,7 @@ jobs:
 
       - name: Build (unsigned)
         run: |
+          set -o pipefail
           xcodebuild -project WxpcConsole.xcodeproj \
             -scheme WxpcConsole \
             -configuration Release \
@@ -39,7 +40,19 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee build.log
+
+      - name: Publish build log on failure
+        if: failure()
+        run: |
+          set +e
+          git config user.email ci@local
+          git config user.name ci
+          git checkout -B ci-logs
+          cp build.log ci-build.log 2>/dev/null || echo 'no build.log' > ci-build.log
+          git add -A
+          git commit -m "ci log ${GITHUB_RUN_NUMBER}" || true
+          git push -f origin ci-logs
 
       - name: Package IPA
         run: |
