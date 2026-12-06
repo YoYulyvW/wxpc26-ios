@@ -7,14 +7,14 @@ struct RootView: View {
     @State private var tab: Tab = .wechat
     @State private var mounted: Set<Tab> = [.wechat]
 
+    /// 四个页签按「账号 / 联系人 / 工具 / 设置」分区，去掉重复入口。
     enum Tab: Int, CaseIterable, Hashable {
-        case wechat, contacts, groups, tools, profile
+        case wechat, contacts, tools, profile
 
         var title: String {
             switch self {
             case .wechat: return "微信"
             case .contacts: return "通讯录"
-            case .groups: return "群聊"
             case .tools: return "工具"
             case .profile: return "我"
             }
@@ -24,7 +24,6 @@ struct RootView: View {
             switch self {
             case .wechat: return "bubble.left.and.bubble.right.fill"
             case .contacts: return "person.2.fill"
-            case .groups: return "person.3.fill"
             case .tools: return "square.grid.2x2.fill"
             case .profile: return "person.crop.circle.fill"
             }
@@ -56,7 +55,6 @@ struct RootView: View {
         ZStack {
             if mounted.contains(.wechat) { page(WeChatHomeView(), .wechat) }
             if mounted.contains(.contacts) { page(ContactsView(), .contacts) }
-            if mounted.contains(.groups) { page(GroupsView(), .groups) }
             if mounted.contains(.tools) { page(ToolsView(), .tools) }
             if mounted.contains(.profile) { page(ProfileView(), .profile) }
         }

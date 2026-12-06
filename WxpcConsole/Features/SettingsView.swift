@@ -19,11 +19,8 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: Theme.s4) {
                 Card(padding: Theme.s3) {
                     VStack(spacing: 0) {
-                        RowLink(icon: "person.crop.rectangle.stack", title: "账号管理", detail: "") { SessionsView() }
-                        InkDivider()
-                        RowLink(icon: "qrcode", title: "扫码登录", detail: "") { LoginView() }
-                        InkDivider()
-                        RowLink(icon: "arrow.down.circle", title: "应用更新", detail: updater.currentVersion) { UpdateView() }
+                        RowLink(icon: "arrow.down.circle", title: "应用更新",
+                                detail: updater.hasUpdate ? "有新版本" : updater.currentVersion) { UpdateView() }
                     }
                 }
 
@@ -47,17 +44,6 @@ struct ProfileView: View {
                                 .font(Theme.label())
                                 .foregroundStyle(testOK ? Theme.jade : Theme.signal)
                         }
-                    }
-                }
-
-                Card {
-                    VStack(alignment: .leading, spacing: Theme.s3) {
-                        Text("更新源").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
-                        InkField(title: "清单地址", text: $settings.updateManifestURL,
-                                 placeholder: "https://raw.githubusercontent.com/…/app/latest.json")
-                        Text("默认走 GitHub raw 直连；要换成本地更新器就填 http://192.168.1.30:9099/api/app/latest")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Theme.ink3)
                     }
                 }
 

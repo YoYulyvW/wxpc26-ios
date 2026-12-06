@@ -13,8 +13,6 @@ struct ToolsView: View {
                         RowLink(icon: "square.stack.3d.up", title: "小程序", detail: "登录 / 授权") { MiniProgramView() }
                         InkDivider()
                         RowLink(icon: "hammer", title: "API 调试", detail: "88 个接口") { APIConsoleView() }
-                        InkDivider()
-                        RowLink(icon: "arrow.down.circle", title: "应用更新", detail: "") { UpdateView() }
                     }
                 }
 
@@ -23,7 +21,7 @@ struct ToolsView: View {
                         Text("说明")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.ink2)
-                        Text("公众号、小程序走的是网关的 a8key 与 JSLogin 链路，参数在各自页面里填。")
+                        Text("公众号、小程序走网关的 a8key 与 JSLogin 链路；应用更新在「我」里。")
                             .font(.system(size: 12))
                             .foregroundStyle(Theme.ink3)
                     }
@@ -38,6 +36,7 @@ struct ToolsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
 
 struct OfficialAccountsView: View {
     @EnvironmentObject private var settings: AppSettings
@@ -130,3 +129,4 @@ struct MiniProgramView: View {
         }
     }
 }
+

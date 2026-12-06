@@ -99,5 +99,6 @@ struct UpdateView: View {
         .background(PaperBackground())
         .navigationTitle("应用更新")
         .navigationBarTitleDisplayMode(.inline)
+        .task { if updater.latest == nil { await updater.check() } }
     }
 }

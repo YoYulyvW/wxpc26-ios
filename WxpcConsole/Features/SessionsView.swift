@@ -1,68 +1,6 @@
 import SwiftUI
 
-struct SessionsView: View {
-    @EnvironmentObject private var settings: AppSettings
-
-    @State private var sessions: [Session] = []
-    @State private var error: String?
-    @State private var loading = false
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.s3) {
-                if let error = error { ErrorBanner(message: error) }
-                if sessions.isEmpty && !loading {
-                    EmptyHint(text: "没有会话。去「登录」出一张码。")
-                }
-                ForEach(sessions) { session in
-                    NavigationLink(destination: SessionDetailView(session: session)) {
-                        Card {
-                            HStack(alignment: .center, spacing: Theme.s3) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(session.title)
-                                        .font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(Theme.ink)
-                                    Text(session.subtitle)
-                                        .font(.system(size: 11).monospacedDigit())
-                                        .foregroundStyle(Theme.ink3)
-                                        .lineLimit(1)
-                                }
-                                Spacer()
-                                StatusPill(text: SessionState.label(session.state),
-                                           color: session.online ? Theme.jade : Theme.ink3)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, Theme.s4)
-            .padding(.top, Theme.s2)
-            .padding(.bottom, Theme.s5)
-        }
-        .background(PaperBackground())
-        .navigationTitle("会话")
-        .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await load() }
-        .task { await load() }
-    }
-
-    @MainActor
-    private func load() async {
-        loading = true
-        do {
-            let data = try await APIClient.shared.call(
-                path: "/api/Login/List", method: "GET",
-                base: settings.baseURLString, token: settings.apiToken)
-            sessions = Session.list(from: data)
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
-        }
-        loading = false
-    }
-}
-
+/// 单个微信号的详情：发消息、退出登录、看原始字段。
 struct SessionDetailView: View {
     let session: Session
     @EnvironmentObject private var settings: AppSettings
@@ -76,10 +14,21 @@ struct SessionDetailView: View {
             VStack(alignment: .leading, spacing: Theme.s4) {
                 Card {
                     VStack(spacing: Theme.s3) {
-                        KeyValueRow(key: "昵称", value: session.nickname.isEmpty ? "—" : session.nickname)
-                        KeyValueRow(key: "wxid", value: session.wxid.isEmpty ? "—" : session.wxid)
-                        KeyValueRow(key: "设备", value: session.deviceId)
+                        HStack(spacing: Theme.s3) {
+                            AvatarView(urlString: session.raw["avatarUrl"]?.stringValue, name: session.title, size: 56)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(session.title)
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Theme.ink)
+                                Text(session.wxid.isEmpty ? session.deviceId : session.wxid)
+                                    .font(.system(size: 11).monospacedDigit())
+                                    .foregroundStyle(Theme.ink3)
+                            }
+                            Spacer()
+                        }
+                        InkDivider()
                         KeyValueRow(key: "状态", value: SessionState.label(session.state))
+                        KeyValueRow(key: "设备", value: session.deviceId)
                         KeyValueRow(key: "在线", value: session.online ? "是" : "否")
                     }
                 }
@@ -88,7 +37,7 @@ struct SessionDetailView: View {
                     VStack(alignment: .leading, spacing: Theme.s3) {
                         Text("操作").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink2)
                         NavigationLink(destination: ChatView(session: session)) {
-                            Text("发送消息")
+                            Text("发消息")
                                 .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(Theme.ink)
                                 .frame(maxWidth: .infinity)

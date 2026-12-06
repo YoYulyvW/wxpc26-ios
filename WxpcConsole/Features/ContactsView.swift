@@ -31,6 +31,29 @@ struct ContactsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                NavigationLink(destination: GroupsView()) {
+                    HStack(spacing: Theme.s3) {
+                        Image(systemName: "person.3.fill")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(Theme.wechat)
+                            .frame(width: 42, height: 42)
+                            .background(Theme.surfaceSunken)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        Text("群聊")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(Theme.ink)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.ink3)
+                    }
+                    .padding(.horizontal, Theme.s4)
+                    .frame(height: 64)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                InkDivider().padding(.leading, 70)
+
                 if loading && items.isEmpty {
                     EmptyHint(text: "读取通讯录…")
                 }
