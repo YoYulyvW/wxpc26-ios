@@ -128,7 +128,9 @@ struct ProfileView: View {
 
             InkTabBar(index: $previewTab,
                       titles: ["账号", "网关", "设置"],
-                      icons: ["person.text.rectangle.fill", "server.rack", "gearshape.fill"])
+                      icons: ["person.text.rectangle.fill", "server.rack", "gearshape.fill"],
+                      glassOpacity: settings.tabTransparency,
+                      glassBlur: settings.tabBlur)
         }
         .frame(height: 70)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

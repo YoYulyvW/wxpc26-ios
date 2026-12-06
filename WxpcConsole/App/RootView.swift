@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var updater: AppUpdateManager
+    @EnvironmentObject private var settings: AppSettings
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var toast = ToastCenter.shared
 
@@ -39,7 +40,9 @@ struct RootView: View {
                         set: { tab = Tab(rawValue: $0) ?? .accounts }
                     ),
                     titles: Tab.allCases.map { $0.title },
-                    icons: Tab.allCases.map { $0.icon }
+                    icons: Tab.allCases.map { $0.icon },
+                    glassOpacity: settings.tabTransparency,
+                    glassBlur: settings.tabBlur
                 )
                 .padding(.horizontal, 20)
                 .padding(.bottom, 10)
