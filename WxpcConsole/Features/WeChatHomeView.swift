@@ -58,12 +58,12 @@ struct WeChatHomeView: View {
                 stats
                 stylePicker
                 if rows.isEmpty && !loading { emptyState }
-                if style == "stack" {
-                    stackList
-                } else {
+                if style == "list" {
                     ForEach(rows) { row in
-                        if style == "list" { listRow(row) } else { card(row) }
+                        listRow(row)
                     }
+                } else {
+                    stackedCards
                 }
                 if let error = error { ErrorBanner(message: error) }
             }
@@ -131,7 +131,6 @@ struct WeChatHomeView: View {
         Picker("显示", selection: $style) {
             Text("卡片").tag("card")
             Text("列表").tag("list")
-            Text("堆叠").tag("stack")
         }
         .pickerStyle(.segmented)
     }
@@ -196,10 +195,10 @@ struct WeChatHomeView: View {
         }
     }
 
-    /// 卡片堆叠：负间距让卡片互相压住，滚动时按位置缩放，越往下越靠后。
-    private var stackList: some View {
+    /// 卡片模式：正常纵向排列，向上滑动时卡片缩小、下坠，被后一张压住，形成堆叠。
+    private var stackedCards: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: -150) {
+            VStack(spacing: 12) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     card(row)
                         .background(
@@ -210,8 +209,9 @@ struct WeChatHomeView: View {
                                 )
                             }
                         )
-                        .scaleEffect(stackScale(index))
-                        .zIndex(Double(rows.count - index))
+                        .scaleEffect(stackScale(index), anchor: .top)
+                        .offset(y: stackDrop(index))
+                        .zIndex(Double(index))
                 }
             }
             .padding(.horizontal, Theme.s4)
@@ -221,10 +221,17 @@ struct WeChatHomeView: View {
         .onPreferenceChange(CardPositionKey.self) { positions = $0 }
     }
 
+    /// 卡片滚出顶部时缩小，越往上越小
     private func stackScale(_ index: Int) -> CGFloat {
         guard let y = positions[index] else { return 1 }
-        let progress = min(max(y / 900, 0), 1)
-        return 1 - progress * 0.08
+        guard y < 0 else { return 1 }
+        return 1 - min(-y / 700, 1) * 0.12
+    }
+
+    /// 同时轻微下坠，让后一张卡压上来
+    private func stackDrop(_ index: Int) -> CGFloat {
+        guard let y = positions[index], y < 0 else { return 0 }
+        return min(-y * 0.35, 90)
     }
 
     private func relative(_ timestamp: Int) -> String {
