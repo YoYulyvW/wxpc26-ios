@@ -169,9 +169,16 @@ struct WeChatHomeView: View {
                                 Text(device["nickname"]?.stringValue ?? device["wxid"]?.stringValue ?? "未知")
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(Theme.ink)
-                                Text(device["deviceId"]?.stringValue ?? "—")
-                                    .font(.system(size: 10).monospacedDigit())
-                                    .foregroundStyle(Theme.ink3)
+                                HStack(spacing: 6) {
+                                    Text(device["deviceId"]?.stringValue ?? "—")
+                                        .font(.system(size: 10).monospacedDigit())
+                                        .foregroundStyle(Theme.ink3)
+                                    if let saved = device["savedAt"]?.intValue {
+                                        Text(relative(saved))
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(Theme.ink3)
+                                    }
+                                }
                             }
                             Spacer()
                             NavigationLink(destination: LoginView(initialDeviceId: device["deviceId"]?.stringValue ?? "")) {
@@ -185,6 +192,14 @@ struct WeChatHomeView: View {
                 }
             }
         }
+    }
+
+    private func relative(_ timestamp: Int) -> String {
+        let seconds = Int(Date().timeIntervalSince1970) - timestamp
+        if seconds < 60 { return "刚刚" }
+        if seconds < 3600 { return "\(seconds / 60) 分钟前" }
+        if seconds < 86400 { return "\(seconds / 3600) 小时前" }
+        return "\(seconds / 86400) 天前"
     }
 
     private var stats: some View {
@@ -339,7 +354,10 @@ struct WeChatHomeView: View {
             if let deviceData = try? await APIClient.shared.call(
                 path: "/api/Login/Devices", method: "GET",
                 base: settings.baseURLString, token: settings.apiToken) {
-                devices = deviceData.arrayValue ?? deviceData["list"]?.arrayValue ?? []
+                devices = deviceData["devices"]?.arrayValue
+                    ?? deviceData["list"]?.arrayValue
+                    ?? deviceData.arrayValue
+                    ?? []
             }
             error = nil
         } catch {

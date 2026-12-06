@@ -92,13 +92,10 @@ struct DevicesView: View {
             let data = try await APIClient.shared.call(
                 path: "/api/Login/Devices", method: "GET",
                 base: settings.baseURLString, token: settings.apiToken)
-            if let list = data.arrayValue {
-                devices = list
-            } else if let list = data["list"]?.arrayValue ?? data["devices"]?.arrayValue {
-                devices = list
-            } else {
-                devices = []
-            }
+            devices = data["devices"]?.arrayValue
+                ?? data["list"]?.arrayValue
+                ?? data.arrayValue
+                ?? []
             error = nil
         } catch {
             if !isCancelled(error) { self.error = error.localizedDescription }
