@@ -127,8 +127,10 @@ struct InkField: View {
                         text = string.trimmingCharacters(in: .whitespacesAndNewlines)
                     }
                     .labelStyle(.iconOnly)
-                    .buttonBorderShape(.roundedRectangle(radius: Theme.radius))
+                    .tint(Theme.ink)
                     .frame(width: 44, height: 44)
+                    .background(Theme.surfaceSunken)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
             }
         }
