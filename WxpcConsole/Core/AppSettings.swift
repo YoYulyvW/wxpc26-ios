@@ -22,7 +22,7 @@ final class AppSettings: ObservableObject {
     }
 
     private init() {
-        baseURLString = defaults.string(forKey: Keys.baseURL) ?? "http://192.168.1.30:8088"
+        baseURLString = defaults.string(forKey: Keys.baseURL) ?? "http://192.168.1.30:8090"
         updaterURLString = defaults.string(forKey: Keys.updaterURL) ?? "http://192.168.1.30:9099"
         updateManifestURL = defaults.string(forKey: Keys.updateManifest)
             ?? "https://raw.githubusercontent.com/YoYulyvW/wxpc26-ios/main/app/latest.json"

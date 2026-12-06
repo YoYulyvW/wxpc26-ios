@@ -31,7 +31,7 @@ struct ContactsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                NavigationLink(destination: GroupsView()) {
+                NavigationLink(destination: GroupsView(wxid: account)) {
                     HStack(spacing: Theme.s3) {
                         Image(systemName: "person.3.fill")
                             .font(.system(size: 15, weight: .medium))

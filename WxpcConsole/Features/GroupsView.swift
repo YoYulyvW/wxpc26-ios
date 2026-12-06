@@ -2,6 +2,8 @@ import SwiftUI
 
 /// 群聊：从通讯录里筛出 xxx@chatroom，点进去改群名/公告。
 struct GroupsView: View {
+    var wxid: String = ""
+
     @EnvironmentObject private var settings: AppSettings
 
     @State private var groups: [JSONValue] = []
@@ -74,12 +76,17 @@ struct GroupsView: View {
     private func load() async {
         loading = true
         do {
-            let list = try await APIClient.shared.call(
-                path: "/api/Login/List", method: "GET",
-                base: settings.baseURLString, token: settings.apiToken)
-            let sessions = Session.list(from: list)
-            guard let wxidValue = sessions.first(where: { $0.online && !$0.wxid.isEmpty })?.wxid
-                    ?? sessions.first(where: { !$0.wxid.isEmpty })?.wxid else {
+            var wxidValue = wxid
+            if wxidValue.isEmpty {
+                let list = try await APIClient.shared.call(
+                    path: "/api/Login/List", method: "GET",
+                    base: settings.baseURLString, token: settings.apiToken)
+                let sessions = Session.list(from: list)
+                wxidValue = sessions.first(where: { $0.online && !$0.wxid.isEmpty })?.wxid
+                    ?? sessions.first(where: { !$0.wxid.isEmpty })?.wxid
+                    ?? ""
+            }
+            guard !wxidValue.isEmpty else {
                 throw APIError(message: "还没有已登录的微信号")
             }
             let data = try await APIClient.shared.call(

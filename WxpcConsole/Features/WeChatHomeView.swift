@@ -102,7 +102,7 @@ struct WeChatHomeView: View {
                     }
                     .buttonStyle(.plain)
 
-                    NavigationLink(destination: GroupsView()) {
+                    NavigationLink(destination: GroupsView(wxid: session.wxid)) {
                         actionLabel("群聊", icon: "person.3")
                     }
                     .buttonStyle(.plain)

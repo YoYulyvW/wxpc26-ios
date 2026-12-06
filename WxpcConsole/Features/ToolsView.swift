@@ -40,6 +40,8 @@ struct ToolsView: View {
 
 struct OfficialAccountsView: View {
     @EnvironmentObject private var settings: AppSettings
+    @State private var accounts: [Session] = []
+    @State private var wxid = ""
     @State private var url = ""
     @State private var result: JSONValue?
     @State private var error: String?
@@ -50,6 +52,7 @@ struct OfficialAccountsView: View {
             VStack(alignment: .leading, spacing: Theme.s3) {
                 Card {
                     VStack(alignment: .leading, spacing: Theme.s3) {
+                        AccountPicker(wxid: $wxid, accounts: accounts)
                         InkField(title: "公众号文章链接", text: $url, placeholder: "https://mp.weixin.qq.com/s/...")
                         Button { fetch() } label: {
                             HStack(spacing: 8) {
@@ -70,6 +73,10 @@ struct OfficialAccountsView: View {
         .background(PaperBackground())
         .navigationTitle("公众号")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            accounts = await loadAccounts(base: settings.baseURLString, token: settings.apiToken)
+            if wxid.isEmpty { wxid = accounts.first?.wxid ?? "" }
+        }
     }
 
     private func fetch() {
@@ -79,7 +86,7 @@ struct OfficialAccountsView: View {
             do {
                 result = try await APIClient.shared.call(
                     path: "/api/OfficialAccounts/GetA8Key",
-                    body: ["url": url, "wxid": "", "scene": 0],
+                    body: ["url": url, "wxid": wxid, "scene": 0],
                     base: settings.baseURLString, token: settings.apiToken)
             } catch {
                 self.error = error.localizedDescription
@@ -90,6 +97,8 @@ struct OfficialAccountsView: View {
 
 struct MiniProgramView: View {
     @EnvironmentObject private var settings: AppSettings
+    @State private var accounts: [Session] = []
+    @State private var wxid = ""
     @State private var appid = ""
     @State private var result: JSONValue?
     @State private var error: String?
@@ -99,6 +108,7 @@ struct MiniProgramView: View {
             VStack(alignment: .leading, spacing: Theme.s3) {
                 Card {
                     VStack(alignment: .leading, spacing: Theme.s3) {
+                        AccountPicker(wxid: $wxid, accounts: accounts)
                         InkField(title: "小程序 appid", text: $appid, placeholder: "wx1234567890abcdef")
                         Button("取 session") { login() }
                             .buttonStyle(PrimaryButtonStyle())
@@ -114,6 +124,10 @@ struct MiniProgramView: View {
         .background(PaperBackground())
         .navigationTitle("小程序")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            accounts = await loadAccounts(base: settings.baseURLString, token: settings.apiToken)
+            if wxid.isEmpty { wxid = accounts.first?.wxid ?? "" }
+        }
     }
 
     private func login() {
@@ -121,7 +135,7 @@ struct MiniProgramView: View {
             do {
                 result = try await APIClient.shared.call(
                     path: "/api/Wxapp/JSLogin",
-                    body: ["appId": appid, "wxid": ""],
+                    body: ["appId": appid, "wxid": wxid],
                     base: settings.baseURLString, token: settings.apiToken)
             } catch {
                 self.error = error.localizedDescription

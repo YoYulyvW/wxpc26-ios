@@ -66,6 +66,8 @@ struct EndpointRunnerView: View {
     @State private var response: JSONValue?
     @State private var error: String?
     @State private var busy = false
+    @State private var accounts: [Session] = []
+    @State private var wxid = ""
 
     var body: some View {
         ScrollView {
@@ -87,6 +89,13 @@ struct EndpointRunnerView: View {
                             Text("请求体")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Theme.ink2)
+                            AccountPicker(wxid: $wxid, accounts: accounts)
+                            if !wxid.isEmpty {
+                                Button("把当前账号 wxid 填入请求体") { fillWxid() }
+                                    .font(Theme.label())
+                                    .foregroundStyle(Theme.jade)
+                                    .buttonStyle(.plain)
+                            }
                             TextEditor(text: $bodyText)
                                 .font(.system(size: 12, design: .monospaced))
                                 .scrollContentBackground(.hidden)
@@ -133,6 +142,22 @@ struct EndpointRunnerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if bodyText.isEmpty { bodyText = endpoint.defaultBody }
+        }
+        .task {
+            accounts = await loadAccounts(base: settings.baseURLString, token: settings.apiToken)
+            if wxid.isEmpty { wxid = accounts.first?.wxid ?? "" }
+        }
+    }
+
+    private func fillWxid() {
+        guard !wxid.isEmpty else { return }
+        if var object = JSONValue.parse(bodyText)?.objectValue {
+            object["wxid"] = .string(wxid)
+            bodyText = JSONValue.object(object).prettyJSON
+            ToastCenter.shared.show("已填入 wxid")
+        } else {
+            bodyText = "{\n  \"wxid\": \"" + wxid + "\"\n}"
+            ToastCenter.shared.show("已重建请求体")
         }
     }
 

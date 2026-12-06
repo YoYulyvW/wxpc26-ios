@@ -266,3 +266,35 @@ struct AvatarView: View {
         }
     }
 }
+
+/// 多账号选择：公众号 / 小程序 / 调试台都要指定用哪个微信去请求。
+struct AccountPicker: View {
+    @Binding var wxid: String
+    let accounts: [Session]
+
+    var body: some View {
+        if accounts.count > 1 {
+            HStack(spacing: Theme.s2) {
+                Text("账号")
+                    .font(Theme.label())
+                    .foregroundStyle(Theme.ink3)
+                Spacer()
+                Picker("", selection: $wxid) {
+                    ForEach(accounts) { account in
+                        Text(account.title).tag(account.wxid)
+                    }
+                }
+                .pickerStyle(.menu)
+                .tint(Theme.ink)
+            }
+            .frame(height: 36)
+        }
+    }
+}
+
+@MainActor
+func loadAccounts(base: String, token: String) async -> [Session] {
+    guard let data = try? await APIClient.shared.call(
+        path: "/api/Login/List", method: "GET", base: base, token: token) else { return [] }
+    return Session.list(from: data).filter { !$0.wxid.isEmpty }
+}
