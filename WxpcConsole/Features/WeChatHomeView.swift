@@ -26,6 +26,7 @@ struct WeChatHomeView: View {
     @State private var devices: [JSONValue] = []
     @State private var editingRow: Row?
     @State private var remarkText = ""
+    @State private var now = Date()
     @AppStorage("accounts.style") private var style = "card"
 
     struct Row: Identifiable {
@@ -39,6 +40,7 @@ struct WeChatHomeView: View {
         var online = false
         var count = 0
         var nextInSec = 0
+        var lastAt: Date?
         var total = 0
         var pulls = 0
         var failures = 0
@@ -129,6 +131,14 @@ struct WeChatHomeView: View {
             }
         }
         .task { await load() }
+        .task {
+            // 气泡里的时长按分钟走，30s 重算一次足够
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30 * 1_000_000_000)
+                if Task.isCancelled { break }
+                now = Date()
+            }
+        }
         .alert("退出这个账号？", isPresented: Binding(get: { pendingLogout != nil }, set: { if !$0 { pendingLogout = nil } })) {
             Button("退出", role: .destructive) {
                 if let row = pendingLogout { logout(row.session) }
@@ -194,11 +204,16 @@ struct WeChatHomeView: View {
                             Circle().fill(Theme.wechat).frame(width: 5, height: 5)
                         }
                     }
-                    Text(row.session.wxid)
-                        .font(.system(size: 10).monospacedDigit())
-                        .foregroundStyle(Theme.ink3)
-                        .lineLimit(1)
-                        .onTapGesture { copy(row.session.wxid, label: "wxid") }
+                    HStack(spacing: 6) {
+                        Text(row.session.wxid)
+                            .font(.system(size: 10).monospacedDigit())
+                            .foregroundStyle(Theme.ink3)
+                            .lineLimit(1)
+                            .onTapGesture { copy(row.session.wxid, label: "wxid") }
+                        if let badge = onlineBadge(row) {
+                            OnlineBadge(text: badge.text, tint: badge.tint)
+                        }
+                    }
                     HStack(spacing: 8) {
                         Text("心跳 " + (row.heartbeat.online ? "#\(row.heartbeat.count) · \(row.heartbeat.nextInSec)s" : "—"))
                         Text("收 \(row.heartbeat.total)/\(row.heartbeat.pulls)")
@@ -292,6 +307,18 @@ struct WeChatHomeView: View {
         1 - pow(0.78, Double(stackDepth(index)))
     }
 
+    /// 在线时长气泡：离线或拿不到心跳就不显示（状态 pill 已经写了离线）。
+    private func onlineBadge(_ row: Row) -> (text: String, tint: Color)? {
+        guard row.session.online, row.heartbeat.online else { return nil }
+        if let seconds = OnlineTime.uptime(count: row.heartbeat.count,
+                                           intervalSec: row.heartbeat.nextInSec,
+                                           lastBeat: row.heartbeat.lastAt,
+                                           now: now) {
+            return (OnlineTime.phrase(seconds), Theme.jade)
+        }
+        return ("刚上线", Theme.jade)
+    }
+
     private func relative(_ timestamp: Int) -> String {
         let seconds = Int(Date().timeIntervalSince1970) - timestamp
         if seconds < 60 { return "刚刚" }
@@ -354,12 +381,17 @@ struct WeChatHomeView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        Text(session.wxid)
-                            .font(.system(size: 11).monospacedDigit())
-                            .foregroundStyle(Theme.ink3)
-                            .onTapGesture {
-                                copy(session.wxid, label: "wxid")
+                        HStack(spacing: 6) {
+                            Text(session.wxid)
+                                .font(.system(size: 11).monospacedDigit())
+                                .foregroundStyle(Theme.ink3)
+                                .onTapGesture {
+                                    copy(session.wxid, label: "wxid")
+                                }
+                            if let badge = onlineBadge(row) {
+                                OnlineBadge(text: badge.text, tint: badge.tint)
                             }
+                        }
                     }
                     Spacer()
                     StatusPill(text: SessionState.label(session.state),
@@ -540,6 +572,7 @@ struct WeChatHomeView: View {
         hb.online = data["heartbeat"]?["online"]?.boolValue ?? false
         hb.count = data["heartbeat"]?["count"]?.intValue ?? 0
         hb.nextInSec = data["heartbeat"]?["nextInSec"]?.intValue ?? 0
+        hb.lastAt = data["heartbeat"]?["lastAt"]?.stringValue.flatMap(OnlineTime.parseISO)
         hb.total = data["receive"]?["total"]?.intValue ?? 0
         hb.pulls = data["receive"]?["pulls"]?.intValue ?? 0
         hb.failures = data["receive"]?["failures"]?.intValue ?? 0

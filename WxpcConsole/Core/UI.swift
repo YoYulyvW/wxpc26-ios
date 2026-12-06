@@ -37,6 +37,24 @@ struct StatusPill: View {
     }
 }
 
+/// 在线时长气泡：紧跟在 wxid 右侧，浅底细边，不用红色也不用渐变。
+struct OnlineBadge: View {
+    let text: String
+    var tint: Color = Theme.jade
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 10, weight: .medium).monospacedDigit())
+            .foregroundStyle(tint)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(tint.opacity(0.12)))
+            .overlay(Capsule().stroke(tint.opacity(0.35), lineWidth: 0.8))
+    }
+}
+
 struct KeyValueRow: View {
     let key: String
     let value: String
