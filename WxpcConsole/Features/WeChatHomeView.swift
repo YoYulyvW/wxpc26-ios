@@ -131,6 +131,7 @@ struct WeChatHomeView: View {
                         .font(.system(size: 10).monospacedDigit())
                         .foregroundStyle(Theme.ink3)
                         .lineLimit(1)
+                        .onTapGesture { copy(row.session.wxid, label: "wxid") }
                     HStack(spacing: 8) {
                         Text("心跳 " + (row.heartbeat.online ? "#\(row.heartbeat.count) · \(row.heartbeat.nextInSec)s" : "—"))
                         Text("收 \(row.heartbeat.total)/\(row.heartbeat.pulls)")
@@ -203,6 +204,9 @@ struct WeChatHomeView: View {
                         Text(session.wxid)
                             .font(.system(size: 11).monospacedDigit())
                             .foregroundStyle(Theme.ink3)
+                            .onTapGesture {
+                                copy(session.wxid, label: "wxid")
+                            }
                     }
                     Spacer()
                     StatusPill(text: SessionState.label(session.state),
@@ -213,7 +217,7 @@ struct WeChatHomeView: View {
 
                 VStack(spacing: 8) {
                     HStack(alignment: .top, spacing: 0) {
-                        meta("deviceId", session.deviceId)
+                        meta("deviceId", session.deviceId, copyValue: session.deviceId)
                         meta("心跳", hb.online ? "#\(hb.count) · \(hb.nextInSec)s" : "—")
                     }
                     HStack(alignment: .top, spacing: 0) {
@@ -257,7 +261,7 @@ struct WeChatHomeView: View {
         }
     }
 
-    private func meta(_ label: String, _ value: String) -> some View {
+    private func meta(_ label: String, _ value: String, copyValue: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.system(size: 10)).foregroundStyle(Theme.ink3)
             Text(value)
@@ -266,6 +270,18 @@ struct WeChatHomeView: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if let copyValue = copyValue, !copyValue.isEmpty {
+                copy(copyValue, label: label)
+            }
+        }
+    }
+
+    private func copy(_ value: String, label: String) {
+        guard !value.isEmpty else { return }
+        UIPasteboard.general.string = value
+        ToastCenter.shared.show(label + " 已复制")
     }
 
     private var emptyState: some View {

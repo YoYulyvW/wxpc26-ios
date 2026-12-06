@@ -27,6 +27,15 @@ struct ForwardView: View {
                         HStack(spacing: Theme.s3) {
                             Button("读取") { readForward() }.buttonStyle(GhostButtonStyle())
                             Button("保存") { saveForward() }.buttonStyle(GhostButtonStyle())
+                            Button("复制 URL") {
+                                guard !forwardURL.isEmpty else {
+                                    ToastCenter.shared.show("还没有转发地址", error: true)
+                                    return
+                                }
+                                UIPasteboard.general.string = forwardURL
+                                ToastCenter.shared.show("转发 URL 已复制")
+                            }
+                            .buttonStyle(GhostButtonStyle())
                         }
                     }
                 }
