@@ -212,7 +212,7 @@ struct WeChatHomeView: View {
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
                                 .lineLimit(1)
-                                .onTapGesture { copy(session.wxid, label: "wxid（API 用）") }
+                                .onTapGesture { copy(apiURL(for: session.wxid), label: "API 地址") }
                             if !remark(for: session.deviceId).isEmpty {
                                 Text(remark(for: session.deviceId))
                                     .font(.system(size: 10, weight: .medium))
@@ -307,6 +307,15 @@ struct WeChatHomeView: View {
                 copy(copyValue, label: label)
             }
         }
+    }
+
+    /// 该账号的完整 API 入口：http://<host>:8088/pp/ihttp/<wxid>
+    private func apiURL(for wxid: String) -> String {
+        var components = URLComponents(string: settings.baseURLString)
+        components?.port = 8088
+        components?.path = "/pp/ihttp/" + wxid
+        components?.query = nil
+        return components?.url?.absoluteString ?? (settings.baseURLString + "/pp/ihttp/" + wxid)
     }
 
     private func remark(for deviceId: String) -> String {
