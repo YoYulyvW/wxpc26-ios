@@ -242,13 +242,7 @@ struct AvatarView: View {
     var body: some View {
         Group {
             if let urlString = urlString, let url = URL(string: urlString), !urlString.isEmpty {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        fallback
-                    }
-                }
+                RemoteImage(url: url)
             } else {
                 fallback
             }

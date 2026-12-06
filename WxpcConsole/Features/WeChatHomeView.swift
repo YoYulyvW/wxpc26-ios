@@ -8,6 +8,9 @@ struct WeChatHomeView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var pendingLogout: Row?
+    @State private var serverOnline = false
+    @State private var serverVersion = ""
+    @State private var latencyMS = 0
 
     struct Row: Identifiable {
         let session: Session
@@ -37,6 +40,7 @@ struct WeChatHomeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.s3) {
+                serverBar
                 stats
                 if rows.isEmpty && !loading { emptyState }
                 ForEach(rows) { row in
@@ -60,8 +64,28 @@ struct WeChatHomeView: View {
             }
             Button("取消", role: .cancel) { pendingLogout = nil }
         } message: {
-            Text("会先给服务端发 logout，再停心跳并移除会话。")
+            Text("会先给服务端发 logout，再停心跳并移除会话；续传快照一并删除，再登录需要重新扫码。")
         }
+    }
+
+    private var serverBar: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(serverOnline ? Theme.wechat : Theme.signal)
+                .frame(width: 6, height: 6)
+            Text(serverOnline
+                 ? "服务器在线 · v\(serverVersion) · \(latencyMS)ms"
+                 : "服务器连不上")
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(serverOnline ? Theme.ink2 : Theme.signal)
+            Spacer()
+            if settings.apiToken.isEmpty {
+                Text("未填 Token")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.signal)
+            }
+        }
+        .padding(.horizontal, 2)
     }
 
     private var stats: some View {
@@ -190,6 +214,16 @@ struct WeChatHomeView: View {
     @MainActor
     private func load() async {
         loading = true
+        let start = Date()
+        if let health = try? await APIClient.shared.call(
+            path: "/healthz", method: "GET",
+            base: settings.baseURLString, token: "") {
+            serverOnline = true
+            serverVersion = health["version"]?.stringValue ?? ""
+            latencyMS = Int(Date().timeIntervalSince(start) * 1000)
+        } else {
+            serverOnline = false
+        }
         do {
             let data = try await APIClient.shared.call(
                 path: "/api/Login/List", method: "GET",

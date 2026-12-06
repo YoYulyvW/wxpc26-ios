@@ -57,7 +57,7 @@ struct ForwardView: View {
             .padding(.bottom, Theme.s5)
         }
         .background(PaperBackground())
-        .navigationTitle("转发与通知")
+        .navigationTitle(wxid.isEmpty ? "转发与通知（全部）" : "转发 · " + wxid)
         .navigationBarTitleDisplayMode(.inline)
         .task {
             readForward()
@@ -68,7 +68,7 @@ struct ForwardView: View {
     private func readForward() {
         Task { @MainActor in
             guard let data = try? await APIClient.shared.call(
-                path: "/api/Msg/GetForward", body: ["wxid": wxid],
+                path: "/api/Msg/GetForward", method: "GET", query: ["wxid": wxid],
                 base: settings.baseURLString, token: settings.apiToken) else { return }
             forwardURL = data["url"]?.stringValue ?? ""
             forwardToken = data["token"]?.stringValue ?? ""
