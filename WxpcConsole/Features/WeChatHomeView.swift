@@ -11,6 +11,7 @@ struct CardPositionKey: PreferenceKey {
 /// 账号页：对齐前端卡片——心跳、收消息、转发、lastSync、uuid，以及刷新/转发/退出。
 struct WeChatHomeView: View {
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var updater: AppUpdateManager
 
     @State private var rows: [Row] = []
     @State private var loading = false
@@ -75,6 +76,30 @@ struct WeChatHomeView: View {
         .navigationTitle("账号")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                if updater.hasUpdate {
+                    Button {
+                        Task {
+                            await updater.downloadAndInstall()
+                            ToastCenter.shared.show(
+                                updater.errorText == nil ? "已交给 TrollStore 安装" : "安装失败",
+                                error: updater.errorText != nil)
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.system(size: 10, weight: .bold))
+                            Text("新版本")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.primaryText)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.signal))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 NavigationLink(destination: LoginView()) {
                     Image(systemName: "plus.circle")
