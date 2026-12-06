@@ -23,7 +23,6 @@ struct WeChatHomeView: View {
     @State private var latencyMS = 0
     @State private var authFailed = false
     @State private var scrollOffset: CGFloat = 0
-    @State private var baseY: CGFloat?
     @State private var devices: [JSONValue] = []
     @State private var editingRow: Row?
     @State private var remarkText = ""
@@ -224,12 +223,13 @@ struct WeChatHomeView: View {
 
     /// 卡片模式：顶部 marker 读滚动量，按估算卡高算钉住与缩放。
     private var stackedCards: some View {
+        ZStack {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 12) {
                 GeometryReader { proxy in
                     Color.clear.preference(
                         key: ScrollOffsetKey.self,
-                        value: proxy.frame(in: .global).minY
+                        value: proxy.frame(in: .named("stackOuter")).minY
                     )
                 }
                 .frame(height: 0)
@@ -243,9 +243,10 @@ struct WeChatHomeView: View {
             }
             .padding(.bottom, 160)
         }
+        }
+        .coordinateSpace(name: "stackOuter")
         .onPreferenceChange(ScrollOffsetKey.self) { y in
-            if baseY == nil { baseY = y }
-            scrollOffset = max(0, (baseY ?? y) - y)
+            scrollOffset = max(0, -y)
         }
     }
 
