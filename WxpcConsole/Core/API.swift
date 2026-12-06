@@ -57,11 +57,12 @@ final class APIClient {
             throw APIError(message: "服务器地址不合法：\(base)")
         }
 
+        let authToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if !token.isEmpty {
-            request.setValue(token, forHTTPHeaderField: "X-Auth-Token")
+        if !authToken.isEmpty {
+            request.setValue(authToken, forHTTPHeaderField: "X-Auth-Token")
         }
         if let body = body {
             guard JSONSerialization.isValidJSONObject(body) else {
@@ -115,11 +116,12 @@ final class APIClient {
         guard !root.isEmpty, let url = URL(string: root + path) else {
             throw APIError(message: "服务器地址不合法：\(base)")
         }
+        let authToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if !token.isEmpty {
-            request.setValue(token, forHTTPHeaderField: "X-Auth-Token")
+        if !authToken.isEmpty {
+            request.setValue(authToken, forHTTPHeaderField: "X-Auth-Token")
         }
         if let body = body {
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")

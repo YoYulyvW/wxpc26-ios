@@ -10,7 +10,16 @@ final class AppSettings: ObservableObject {
     @Published var baseURLString: String { didSet { defaults.set(baseURLString, forKey: Keys.baseURL) } }
     @Published var updaterURLString: String { didSet { defaults.set(updaterURLString, forKey: Keys.updaterURL) } }
     @Published var updateManifestURL: String { didSet { defaults.set(updateManifestURL, forKey: Keys.updateManifest) } }
-    @Published var apiToken: String { didSet { Keychain.set(apiToken, account: Keys.apiToken) } }
+    @Published var apiToken: String {
+        didSet {
+            let cleaned = apiToken.trimmingCharacters(in: .whitespacesAndNewlines)
+            if cleaned != apiToken {
+                apiToken = cleaned
+                return
+            }
+            Keychain.set(cleaned, account: Keys.apiToken)
+        }
+    }
     @Published var updaterToken: String { didSet { Keychain.set(updaterToken, account: Keys.updaterToken) } }
 
     private enum Keys {
@@ -26,7 +35,7 @@ final class AppSettings: ObservableObject {
         updaterURLString = defaults.string(forKey: Keys.updaterURL) ?? "http://192.168.1.30:9099"
         updateManifestURL = defaults.string(forKey: Keys.updateManifest)
             ?? "https://raw.githubusercontent.com/YoYulyvW/wxpc26-ios/main/app/latest.json"
-        apiToken = Keychain.get(Keys.apiToken) ?? ""
+        apiToken = (Keychain.get(Keys.apiToken) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         updaterToken = Keychain.get(Keys.updaterToken) ?? ""
     }
 

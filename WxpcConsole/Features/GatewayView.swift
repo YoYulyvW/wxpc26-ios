@@ -86,7 +86,7 @@ struct GatewayView: View {
         do {
             health = try await APIClient.shared.call(
                 path: "/healthz", method: "GET",
-                base: settings.baseURLString, token: "")
+                base: settings.baseURLString, token: settings.apiToken)
             error = nil
         } catch {
             if !isCancelled(error) {

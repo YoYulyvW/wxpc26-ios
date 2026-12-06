@@ -85,7 +85,7 @@ struct ProfileView: View {
             do {
                 let data = try await APIClient.shared.call(
                     path: "/healthz", method: "GET",
-                    base: settings.baseURLString, token: "")
+                    base: settings.baseURLString, token: settings.apiToken)
                 testResult = "连通，服务版本 " + (data["version"]?.stringValue ?? "?")
                 testOK = true
                 ToastCenter.shared.show("连接正常")

@@ -217,7 +217,7 @@ struct WeChatHomeView: View {
         let start = Date()
         if let health = try? await APIClient.shared.call(
             path: "/healthz", method: "GET",
-            base: settings.baseURLString, token: "") {
+            base: settings.baseURLString, token: settings.apiToken) {
             serverOnline = true
             serverVersion = health["version"]?.stringValue ?? ""
             latencyMS = Int(Date().timeIntervalSince(start) * 1000)
