@@ -235,12 +235,11 @@ struct WeChatHomeView: View {
                             }
                         )
                         .scaleEffect(stackScale(index), anchor: .top)
-                        .brightness(-0.22 * Double(coveredCount(index)))
+                        .brightness(stackDim(index))
                         .offset(y: stickyOffset(index))
                         .zIndex(Double(index))
                 }
             }
-            .padding(.horizontal, Theme.s4)
             .padding(.bottom, 160)
         }
         .coordinateSpace(name: "cardStack")
@@ -253,21 +252,16 @@ struct WeChatHomeView: View {
         return max(0, CGFloat(index) * 10 - y)
     }
 
-    /// 后面已经叠上来的卡片数量
-    private func coveredCount(_ index: Int) -> Int {
-        guard index + 1 < rows.count else { return 0 }
-        var count = 0
-        for j in (index + 1)..<rows.count {
-            if let y = positions[j], y <= CGFloat(j) * 10 + 0.5 {
-                count += 1
-            }
-        }
-        return count
+    /// 卡片滚出顶部后按比例缩小（每滚过约 1/3 卡高缩 6%），原点在顶部
+    private func stackScale(_ index: Int) -> CGFloat {
+        guard let y = positions[index], y < 0 else { return 1 }
+        let steps = min(3.0, -y / 240)
+        return pow(0.94, steps)
     }
 
-    /// 每叠上一张，缩小 6%（0.94 累乘），原点在顶部
-    private func stackScale(_ index: Int) -> CGFloat {
-        pow(0.94, CGFloat(coveredCount(index)))
+    private func stackDim(_ index: Int) -> Double {
+        guard let y = positions[index], y < 0 else { return 0 }
+        return -0.22 * min(3.0, -y / 240)
     }
 
     private func relative(_ timestamp: Int) -> String {

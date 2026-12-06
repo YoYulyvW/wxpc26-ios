@@ -30,19 +30,20 @@ struct RootView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            pages.padding(.bottom, 76)
-            InkTabBar(
-                index: Binding(
-                    get: { tab.rawValue },
-                    set: { tab = Tab(rawValue: $0) ?? .accounts }
-                ),
-                titles: Tab.allCases.map { $0.title },
-                icons: Tab.allCases.map { $0.icon }
-            )
-            .padding(.horizontal, 20)
-            .padding(.bottom, 1)
-        }
+        pages
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                InkTabBar(
+                    index: Binding(
+                        get: { tab.rawValue },
+                        set: { tab = Tab(rawValue: $0) ?? .accounts }
+                    ),
+                    titles: Tab.allCases.map { $0.title },
+                    icons: Tab.allCases.map { $0.icon }
+                )
+                .padding(.horizontal, 20)
+                .padding(.bottom, 10)
+                .background(Color.clear)
+            }
         .background(PaperBackground())
         .overlay(alignment: .top) {
             if let message = toast.message {
