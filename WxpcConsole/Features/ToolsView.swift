@@ -42,6 +42,7 @@ struct OfficialAccountsView: View {
     @EnvironmentObject private var settings: AppSettings
     @State private var accounts: [Session] = []
     @State private var wxid = ""
+    @AppStorage("wxpc.selectedWxid") private var savedWxid = ""
     @State private var url = ""
     @State private var result: JSONValue?
     @State private var error: String?
@@ -75,8 +76,11 @@ struct OfficialAccountsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             accounts = await loadAccounts(base: settings.baseURLString, token: settings.apiToken)
-            if wxid.isEmpty { wxid = accounts.first?.wxid ?? "" }
+            if wxid.isEmpty {
+                wxid = accounts.contains(where: { $0.wxid == savedWxid }) ? savedWxid : (accounts.first?.wxid ?? "")
+            }
         }
+        .onChange(of: wxid) { value in savedWxid = value }
     }
 
     private func fetch() {
@@ -99,6 +103,7 @@ struct MiniProgramView: View {
     @EnvironmentObject private var settings: AppSettings
     @State private var accounts: [Session] = []
     @State private var wxid = ""
+    @AppStorage("wxpc.selectedWxid") private var savedWxid = ""
     @State private var appid = ""
     @State private var result: JSONValue?
     @State private var error: String?
@@ -126,8 +131,11 @@ struct MiniProgramView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             accounts = await loadAccounts(base: settings.baseURLString, token: settings.apiToken)
-            if wxid.isEmpty { wxid = accounts.first?.wxid ?? "" }
+            if wxid.isEmpty {
+                wxid = accounts.contains(where: { $0.wxid == savedWxid }) ? savedWxid : (accounts.first?.wxid ?? "")
+            }
         }
+        .onChange(of: wxid) { value in savedWxid = value }
     }
 
     private func login() {

@@ -267,22 +267,26 @@ struct AccountPicker: View {
     let accounts: [Session]
 
     var body: some View {
-        if accounts.count > 1 {
-            HStack(spacing: Theme.s2) {
-                Text("账号")
+        HStack(spacing: Theme.s2) {
+            Text("账号")
+                .font(Theme.label())
+                .foregroundStyle(Theme.ink3)
+            Spacer()
+            if accounts.isEmpty {
+                Text("无在线账号")
                     .font(Theme.label())
-                    .foregroundStyle(Theme.ink3)
-                Spacer()
+                    .foregroundStyle(Theme.signal)
+            } else {
                 Picker("", selection: $wxid) {
                     ForEach(accounts) { account in
-                        Text(account.title).tag(account.wxid)
+                        Text(account.title + " · " + account.wxid).tag(account.wxid)
                     }
                 }
                 .pickerStyle(.menu)
                 .tint(Theme.ink)
             }
-            .frame(height: 36)
         }
+        .frame(height: 36)
     }
 }
 

@@ -68,6 +68,7 @@ struct EndpointRunnerView: View {
     @State private var busy = false
     @State private var accounts: [Session] = []
     @State private var wxid = ""
+    @AppStorage("wxpc.selectedWxid") private var savedWxid = ""
 
     var body: some View {
         ScrollView {
@@ -145,8 +146,23 @@ struct EndpointRunnerView: View {
         }
         .task {
             accounts = await loadAccounts(base: settings.baseURLString, token: settings.apiToken)
-            if wxid.isEmpty { wxid = accounts.first?.wxid ?? "" }
+            if wxid.isEmpty {
+                wxid = accounts.contains(where: { $0.wxid == savedWxid }) ? savedWxid : (accounts.first?.wxid ?? "")
+            }
+            autofillWxid()
         }
+        .onChange(of: wxid) { value in
+            savedWxid = value
+            autofillWxid()
+        }
+    }
+
+    /// 请求体里已经有 wxid 字段时，跟着选中账号自动改。
+    private func autofillWxid() {
+        guard !wxid.isEmpty, var object = JSONValue.parse(bodyText)?.objectValue else { return }
+        guard object.keys.contains("wxid") else { return }
+        object["wxid"] = .string(wxid)
+        bodyText = JSONValue.object(object).prettyJSON
     }
 
     private func fillWxid() {
