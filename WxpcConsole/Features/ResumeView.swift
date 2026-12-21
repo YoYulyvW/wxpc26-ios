@@ -20,10 +20,7 @@ struct ResumeView: View {
                         Text("有效期")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.ink2)
-                        Picker("有效期", selection: $ttl) {
-                            ForEach(ttlOptions, id: \.self) { Text($0).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
+                        GlassSegmented(selection: $ttl, options: ttlOptions.map { (value: $0, label: $0) })
                         HStack(spacing: Theme.s3) {
                             Button("保存") { saveTTL() }
                                 .buttonStyle(GhostButtonStyle())

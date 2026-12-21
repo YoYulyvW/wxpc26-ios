@@ -186,62 +186,28 @@ struct WeChatHomeView: View {
     }
 
     private var stylePicker: some View {
-        Picker("显示", selection: $style) {
-            Text("卡片").tag("card")
-            Text("列表").tag("list")
-        }
-        .pickerStyle(.segmented)
+        GlassSegmented(selection: $style, options: [
+            (value: "card", label: "卡片"),
+            (value: "list", label: "列表")
+        ])
+    }
+
+    /// 离线：会话已不在服务端内存里（掉线/被踢/快照过期），需要重新扫码。
+    private func isOffline(_ row: Row) -> Bool {
+        row.session.state == "offline" || !row.session.online
     }
 
     private func listRow(_ row: Row) -> some View {
-        NavigationLink(destination: ForwardView(wxid: row.session.wxid)) {
-            HStack(spacing: Theme.s3) {
-                OnlineAvatar(urlString: row.session.raw["avatarUrl"]?.stringValue,
-                             name: row.session.title, online: row.session.online, size: 38)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(row.session.title)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                        if row.session.online {
-                            Circle().fill(Theme.wechat).frame(width: 5, height: 5)
-                        }
-                    }
-                    HStack(spacing: 6) {
-                        Text(row.session.wxid)
-                            .font(.system(size: 10).monospacedDigit())
-                            .foregroundStyle(Theme.ink3)
-                            .lineLimit(1)
-                            .onTapGesture { copy(row.session.wxid, label: "wxid") }
-                        if let badge = onlineBadge(row) {
-                            OnlineBadge(text: badge.text, tint: badge.tint)
-                        }
-                    }
-                    HStack(spacing: 8) {
-                        Text("心跳 " + (row.heartbeat.online ? "#\(row.heartbeat.count) · \(row.heartbeat.nextInSec)s" : "—"))
-                        Text("收 \(row.heartbeat.total)/\(row.heartbeat.pulls)")
-                        Text(row.heartbeat.fwdEnabled ? "转发 \(row.heartbeat.fwdOk)/\(row.heartbeat.fwdPosts)" : "转发 未开启")
-                    }
-                    .font(.system(size: 10).monospacedDigit())
-                    .foregroundStyle(Theme.ink2)
-                    .lineLimit(1)
+        Group {
+            if isOffline(row) {
+                NavigationLink(destination: LoginView(initialDeviceId: row.session.deviceId, autoRequest: true)) {
+                    listRowContent(row)
                 }
-                Spacer()
-                StatusPill(text: SessionState.label(row.session.state),
-                           color: row.session.online ? Theme.wechat : Theme.ink3)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.ink3)
+            } else {
+                NavigationLink(destination: ForwardView(wxid: row.session.wxid)) {
+                    listRowContent(row)
+                }
             }
-            .padding(.horizontal, Theme.s3)
-            .frame(height: 74)
-            .background(Theme.surface)
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                    .stroke(Theme.ruleSoft, lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -256,6 +222,66 @@ struct WeChatHomeView: View {
             Divider()
             Button("退出登录", role: .destructive) { pendingLogout = row }
         }
+    }
+
+    private func listRowContent(_ row: Row) -> some View {
+        let offline = isOffline(row)
+        return HStack(spacing: Theme.s3) {
+            OnlineAvatar(urlString: row.session.raw["avatarUrl"]?.stringValue,
+                         name: row.session.title, online: row.session.online, size: 38)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(row.session.title)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    if row.session.online {
+                        Circle().fill(Theme.wechat).frame(width: 5, height: 5)
+                    }
+                }
+                HStack(spacing: 6) {
+                    Text(row.session.wxid.isEmpty ? row.session.deviceId : row.session.wxid)
+                        .font(.system(size: 10).monospacedDigit())
+                        .foregroundStyle(Theme.ink3)
+                        .lineLimit(1)
+                    if let badge = onlineBadge(row) {
+                        OnlineBadge(text: badge.text, tint: badge.tint)
+                    }
+                }
+                if offline {
+                    Text("离线 · 点这里用该设备重新扫码")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.signal)
+                        .lineLimit(1)
+                } else {
+                    HStack(spacing: 8) {
+                        Text("心跳 " + (row.heartbeat.online ? "#\(row.heartbeat.count) · \(row.heartbeat.nextInSec)s" : "—"))
+                        Text("收 \(row.heartbeat.total)/\(row.heartbeat.pulls)")
+                        Text(row.heartbeat.fwdEnabled ? "转发 \(row.heartbeat.fwdOk)/\(row.heartbeat.fwdPosts)" : "转发 未开启")
+                    }
+                    .font(.system(size: 10).monospacedDigit())
+                    .foregroundStyle(Theme.ink2)
+                    .lineLimit(1)
+                }
+            }
+            Spacer()
+            StatusPill(text: offline ? "需重新扫码" : SessionState.label(row.session.state),
+                       color: row.session.online ? Theme.wechat : (offline ? Theme.signal : Theme.ink3))
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.ink3)
+        }
+        .padding(.horizontal, Theme.s3)
+        .frame(height: 74)
+        .background(
+            GlassSurface(
+                shape: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous),
+                tint: Theme.surface,
+                tintOpacity: 0.55,
+                blur: 0.3,
+                stroke: Theme.ruleSoft
+            )
+        )
     }
 
     /// One scroll owner. Measure the untransformed slot, not the moving card.
@@ -355,6 +381,7 @@ struct WeChatHomeView: View {
     private func card(_ row: Row) -> some View {
         let session = row.session
         let hb = row.heartbeat
+        let offline = isOffline(row)
         return Card {
             VStack(alignment: .leading, spacing: Theme.s3) {
                 HStack(spacing: Theme.s3) {
@@ -398,47 +425,71 @@ struct WeChatHomeView: View {
                         }
                     }
                     Spacer()
-                    StatusPill(text: SessionState.label(session.state),
-                               color: session.online ? Theme.wechat : Theme.ink3)
+                    StatusPill(text: offline ? "需重新扫码" : SessionState.label(session.state),
+                               color: session.online ? Theme.wechat : (offline ? Theme.signal : Theme.ink3))
                 }
 
                 InkDivider()
 
-                VStack(spacing: 8) {
+                if offline {
                     HStack(alignment: .top, spacing: 0) {
                         meta("deviceId", session.deviceId, copyValue: session.deviceId)
-                        meta("心跳", hb.online ? "#\(hb.count) · \(hb.nextInSec)s" : "—")
+                        meta("状态", "离线，需重新扫码登录")
                     }
-                    HStack(alignment: .top, spacing: 0) {
-                        meta("收消息", "总计 \(hb.total) · 拉取 \(hb.pulls)")
-                        meta("转发", hb.fwdEnabled ? "\(hb.fwdOk)/\(hb.fwdPosts)" : "未开启")
-                    }
-                    HStack(alignment: .top, spacing: 0) {
-                        meta("lastSync", hb.lastSyncScene > 0 ? "scene=\(hb.lastSyncScene)" : "—")
-                        meta("uuid", String(session.uuid.prefix(8)) + "…", copyValue: session.uuid)
+                } else {
+                    VStack(spacing: 8) {
+                        HStack(alignment: .top, spacing: 0) {
+                            meta("deviceId", session.deviceId, copyValue: session.deviceId)
+                            meta("心跳", hb.online ? "#\(hb.count) · \(hb.nextInSec)s" : "—")
+                        }
+                        HStack(alignment: .top, spacing: 0) {
+                            meta("收消息", "总计 \(hb.total) · 拉取 \(hb.pulls)")
+                            meta("转发", hb.fwdEnabled ? "\(hb.fwdOk)/\(hb.fwdPosts)" : "未开启")
+                        }
+                        HStack(alignment: .top, spacing: 0) {
+                            meta("lastSync", hb.lastSyncScene > 0 ? "scene=\(hb.lastSyncScene)" : "—")
+                            meta("uuid", String(session.uuid.prefix(8)) + "…", copyValue: session.uuid)
+                        }
                     }
                 }
 
                 HStack(spacing: Theme.s2) {
-                    Button {
-                        Task {
-                            await load()
-                            ToastCenter.shared.show("已刷新")
+                    if offline {
+                        NavigationLink(destination: LoginView(initialDeviceId: session.deviceId, autoRequest: true)) {
+                            CompactAccountAction(title: "扫码登录", icon: "qrcode")
                         }
-                    } label: {
-                        CompactAccountAction(title: "刷新", icon: "arrow.clockwise")
-                    }
-                    .buttonStyle(.plain)
+                        .buttonStyle(.plain)
 
-                    NavigationLink(destination: ForwardView(wxid: session.wxid)) {
-                        CompactAccountAction(title: "转发", icon: "arrowshape.turn.up.right")
-                    }
-                    .buttonStyle(.plain)
+                        Button {
+                            Task {
+                                await load()
+                                ToastCenter.shared.show("已刷新")
+                            }
+                        } label: {
+                            CompactAccountAction(title: "刷新", icon: "arrow.clockwise")
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Button {
+                            Task {
+                                await load()
+                                ToastCenter.shared.show("已刷新")
+                            }
+                        } label: {
+                            CompactAccountAction(title: "刷新", icon: "arrow.clockwise")
+                        }
+                        .buttonStyle(.plain)
 
-                    Button { pendingLogout = row } label: {
-                        CompactAccountAction(title: "退出登录", icon: "rectangle.portrait.and.arrow.right", destructive: true)
+                        NavigationLink(destination: ForwardView(wxid: session.wxid)) {
+                            CompactAccountAction(title: "转发", icon: "arrowshape.turn.up.right")
+                        }
+                        .buttonStyle(.plain)
+
+                        Button { pendingLogout = row } label: {
+                            CompactAccountAction(title: "退出登录", icon: "rectangle.portrait.and.arrow.right", destructive: true)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
         }
@@ -540,19 +591,27 @@ struct WeChatHomeView: View {
             let data = try await APIClient.shared.call(
                 path: "/api/Login/List", method: "GET",
                 base: settings.baseURLString, token: settings.apiToken)
-            let sessions = Session.list(from: data)
-            var result: [Row] = []
-            for session in sessions {
-                let hb = await heartbeat(for: session)
-                result.append(Row(session: session, heartbeat: hb))
-            }
-            rows = result
-            authFailed = false
             if let deviceData = try? await APIClient.shared.call(
                 path: "/api/Login/Devices", method: "GET",
                 base: settings.baseURLString, token: settings.apiToken) {
                 devices = deviceData["devices"]?.arrayValue ?? []
             }
+            let sessions = Session.list(from: data)
+            var result: [Row] = []
+            var seen = Set<String>()
+            for session in sessions {
+                let hb = await heartbeat(for: session)
+                result.append(Row(session: session, heartbeat: hb))
+                if !session.deviceId.isEmpty { seen.insert(session.deviceId) }
+            }
+            // 离线账号：设备列表里有、但当前会话列表里没有的，仍显示在首页，提示重新扫码
+            for device in devices {
+                let id = device["deviceId"]?.stringValue ?? ""
+                guard !id.isEmpty, !seen.contains(id) else { continue }
+                result.append(Row(session: Session.offline(device: device), heartbeat: Heartbeat()))
+            }
+            rows = result
+            authFailed = false
             error = nil
         } catch {
             if !isCancelled(error) {

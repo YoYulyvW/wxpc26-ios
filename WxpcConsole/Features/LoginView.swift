@@ -2,6 +2,8 @@ import SwiftUI
 
 struct LoginView: View {
     var initialDeviceId: String = ""
+    /// 从首页离线账号点进来时，直接带设备号出码，不用再点一次。
+    var autoRequest: Bool = false
 
     @EnvironmentObject private var settings: AppSettings
 
@@ -51,6 +53,9 @@ struct LoginView: View {
         .task {
             if deviceId.isEmpty, !initialDeviceId.isEmpty { deviceId = initialDeviceId }
             await loadResume()
+            if autoRequest && qr == nil && !busy && !deviceId.isEmpty {
+                requestQR()
+            }
         }
         .onDisappear { pollTask?.cancel() }
     }

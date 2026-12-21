@@ -37,6 +37,19 @@ struct Session: Identifiable {
     static func list(from data: JSONValue) -> [Session] {
         (data.arrayValue ?? []).map { Session(raw: $0) }
     }
+
+    /// 离线设备（来自 /api/Login/Devices）：会话已不在内存里，首页仍保留展示，提示重新扫码。
+    static func offline(device: JSONValue) -> Session {
+        var object: [String: JSONValue] = [:]
+        object["deviceId"] = .string(device["deviceId"]?.stringValue ?? "")
+        object["wxid"] = .string(device["wxid"]?.stringValue ?? "")
+        let nick = device["nickname"]?.stringValue ?? device["wxname"]?.stringValue ?? ""
+        object["nickname"] = .string(nick)
+        object["avatarUrl"] = .string(device["avatarUrl"]?.stringValue ?? "")
+        object["state"] = .string("offline")
+        object["online"] = .bool(false)
+        return Session(raw: .object(object))
+    }
 }
 
 /// 出码结果
@@ -76,7 +89,8 @@ enum SessionState {
         case "confirmed": return "已确认"
         case "authenticated": return "已认证"
         case "ready": return "在线"
-        case "failed": return "失败"
+        case "failed": return "已失效"
+        case "offline": return "需重新扫码"
         case "abort", "aborted": return "已中止"
         case "timeout": return "超时"
         default: return state

@@ -11,10 +11,15 @@ struct CompactAccountAction: View {
             .foregroundStyle(destructive ? Theme.signal : Theme.ink)
             .frame(maxWidth: .infinity)
             .frame(height: 32)
-            .background(destructive ? Theme.signal.opacity(0.06) : Theme.surfaceSunken)
-            .overlay(RoundedRectangle(cornerRadius: 9)
-                .stroke(destructive ? Theme.signal.opacity(0.4) : Theme.ruleSoft, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 9))
+            .background(
+                GlassSurface(
+                    shape: RoundedRectangle(cornerRadius: 9, style: .continuous),
+                    tint: destructive ? Theme.signal.opacity(0.10) : Theme.surface,
+                    tintOpacity: 0.45,
+                    blur: 0.25,
+                    stroke: destructive ? Theme.signal.opacity(0.4) : Theme.ruleSoft
+                )
+            )
             .frame(height: 44)
             .contentShape(Rectangle())
     }

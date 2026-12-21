@@ -103,7 +103,7 @@ struct RowLink<Destination: View>: View {
             .frame(height: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowPressStyle())
     }
 }
 
@@ -142,6 +142,7 @@ struct InkField: View {
 
 /// 可折叠卡片：默认收起，标题右侧显示摘要，点一下展开。
 struct CollapsibleCard<Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     /// 收起时右侧显示的状态：已连接 / 连接失败 / 未配置
     var statusText: String = ""
@@ -149,11 +150,15 @@ struct CollapsibleCard<Content: View>: View {
     @Binding var expanded: Bool
     @ViewBuilder var content: Content
 
+    private var expandSpring: Animation {
+        reduceMotion ? .easeOut(duration: 0.14) : .spring(response: 0.34, dampingFraction: 0.86)
+    }
+
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: Theme.s3) {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.18)) { expanded.toggle() }
+                    withAnimation(expandSpring) { expanded.toggle() }
                     Haptic.tap()
                 } label: {
                     HStack(spacing: 8) {
@@ -180,12 +185,14 @@ struct CollapsibleCard<Content: View>: View {
                     .frame(height: 30)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(RowPressStyle())
 
                 if expanded {
                     content
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                 }
             }
+            .animation(expandSpring, value: expanded)
         }
     }
 }
@@ -231,6 +238,7 @@ struct MaskedTokenField: View {
                     }
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.jade)
+                    .buttonStyle(PressableTextStyle())
                 }
             } else {
                 HStack(spacing: 8) {
@@ -247,13 +255,16 @@ struct MaskedTokenField: View {
                         }
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.ink3)
+                        .buttonStyle(PressableTextStyle())
                     }
                     Button("编辑") {
                         editing = true
                         revealed = false
+                        Haptic.tap()
                     }
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.jade)
+                    .buttonStyle(PressableTextStyle())
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 44)

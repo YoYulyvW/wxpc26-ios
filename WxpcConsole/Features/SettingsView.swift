@@ -26,7 +26,6 @@ struct ProfileView: View {
                         RowLink(icon: "arrow.down.circle", title: "应用更新",
                                 detail: updater.hasUpdate ? "有新版本" : updater.currentVersion) { UpdateView() }
                         InkDivider()
-                        InkDivider()
                         RowLink(icon: "megaphone", title: "公众号", detail: "a8key") { OfficialAccountsView() }
                         InkDivider()
                         RowLink(icon: "square.stack.3d.up", title: "小程序", detail: "JSLogin") { MiniProgramView() }

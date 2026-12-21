@@ -98,12 +98,15 @@ struct Card<Content: View>: View {
     var body: some View {
         content
             .padding(padding)
-            .background(Theme.surface)
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                    .stroke(Theme.ruleSoft, lineWidth: 1)
+            .background(
+                GlassSurface(
+                    shape: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous),
+                    tint: Theme.surface,
+                    tintOpacity: 0.55,
+                    blur: 0.3,
+                    stroke: Theme.ruleSoft
+                )
             )
-            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 }
 
@@ -139,11 +142,17 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.primaryText)
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .background(Theme.primaryFill)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .opacity(configuration.isPressed ? 0.82 : 1)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.spring(response: 0.28, dampingFraction: 0.8), value: configuration.isPressed)
+            .background(
+                GlassSurface(
+                    shape: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous),
+                    tint: Theme.primaryFill,
+                    tintOpacity: 0.86,
+                    blur: 0.25
+                )
+            )
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
@@ -154,15 +163,18 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.signal)
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .background(Theme.surface)
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                    .stroke(Theme.signal, lineWidth: 1)
+            .background(
+                GlassSurface(
+                    shape: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous),
+                    tint: Theme.surface,
+                    tintOpacity: 0.5,
+                    blur: 0.3,
+                    stroke: Theme.signal
+                )
             )
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.spring(response: 0.28, dampingFraction: 0.8), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.78 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
@@ -173,13 +185,57 @@ struct GhostButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity)
             .frame(height: 46)
-            .background(Theme.surfaceSunken)
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                    .stroke(Theme.ruleSoft, lineWidth: 1)
+            .background(
+                GlassSurface(
+                    shape: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous),
+                    tint: Theme.surfaceSunken,
+                    tintOpacity: 0.45,
+                    blur: 0.3,
+                    stroke: Theme.ruleSoft
+                )
             )
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .opacity(configuration.isPressed ? 0.86 : 1)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
+/// 列表行按压反馈：浅底 + 轻微收缩，点击后由导航接管。
+struct RowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 4)
+            .background(
+                Group {
+                    if configuration.isPressed {
+                        GlassSurface(
+                            shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                            tint: Theme.surfaceSunken,
+                            tintOpacity: 0.5,
+                            blur: 0.2
+                        )
+                    }
+                }
+            )
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(.spring(response: 0.26, dampingFraction: 0.8), value: configuration.isPressed)
+    }
+}
+
+/// 小号文字按钮（显示/隐藏/编辑/完成）的按压反馈。
+struct PressableTextStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 6)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+            .background(
+                Capsule().fill(configuration.isPressed ? Theme.surface.opacity(0.7) : Color.clear)
+            )
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.spring(response: 0.24, dampingFraction: 0.75), value: configuration.isPressed)
     }
 }
 
