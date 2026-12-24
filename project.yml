@@ -42,3 +42,27 @@ targets:
       - sdk: Security.framework
       - sdk: PhotosUI.framework
       - sdk: Photos.framework
+      - target: WxpcShare
+        embed: true
+
+  WxpcShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: WxpcShare
+        excludes:
+          - "Info.plist"
+          - "WxpcShare.entitlements"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wxpc.console.share
+        PRODUCT_NAME: WxpcShare
+        INFOPLIST_FILE: WxpcShare/Info.plist
+        CODE_SIGN_ENTITLEMENTS: WxpcShare/WxpcShare.entitlements
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "5.9"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.4"

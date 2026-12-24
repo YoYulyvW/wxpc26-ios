@@ -4,6 +4,7 @@ struct RootView: View {
     @EnvironmentObject private var updater: AppUpdateManager
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var toast = ToastCenter.shared
+    @StateObject private var incoming = IncomingUpdateCenter.shared
 
     @State private var tab: Tab = .accounts
     @State private var mounted: Set<Tab> = [.accounts]
@@ -55,9 +56,28 @@ struct RootView: View {
         }
         .zIndex(1)
         .animation(.spring(response: 0.32, dampingFraction: 0.82), value: toast.message)
-        .onAppear { Task { await updater.checkSilently() } }
+        .onAppear {
+            incoming.checkPending()
+            Task { await updater.checkSilently() }
+        }
+        .onOpenURL { url in
+            if url.scheme == "wxpc26" {
+                incoming.checkPending()
+            } else {
+                incoming.handle(url: url)
+            }
+        }
         .onChange(of: scenePhase) { phase in
-            if phase == .active { Task { await updater.checkSilently() } }
+            if phase == .active {
+                incoming.checkPending()
+                Task { await updater.checkSilently() }
+            }
+        }
+        .sheet(item: $incoming.pending) { item in
+            IncomingUpdateSheet(item: item) {
+                incoming.pending = nil
+            }
+            .environmentObject(updater)
         }
     }
 

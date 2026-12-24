@@ -56,7 +56,12 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R "$APP" Payload/
-          /usr/bin/codesign --force --deep --sign - \
+          if [ -d Payload/WxpcConsole.app/PlugIns/WxpcShare.appex ]; then
+            /usr/bin/codesign --force --sign - \
+              --entitlements WxpcShare/WxpcShare.entitlements \
+              Payload/WxpcConsole.app/PlugIns/WxpcShare.appex
+          fi
+          /usr/bin/codesign --force --sign - \
             --entitlements WxpcConsole/Resources/WxpcConsole.entitlements \
             Payload/WxpcConsole.app
           /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/WxpcConsole.app/Info.plist
