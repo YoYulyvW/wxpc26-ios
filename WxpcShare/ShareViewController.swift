@@ -61,12 +61,33 @@ final class ShareViewController: UIViewController {
             finish()
             return
         }
+        // 分享扩展里 extensionContext.open 经常静默失败，先走 responder 链上的 openURL:，
+        // 再退回标准 API；两者都失败时文件已经在 App Group 收件箱，手动打开 App 仍会弹出确认框。
+        if openViaResponder(url) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                self?.finish()
+            }
+            return
+        }
         extensionContext?.open(url) { [weak self] _ in
             self?.finish()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             self?.finish()
         }
+    }
+
+    private func openViaResponder(_ url: URL) -> Bool {
+        let selector = NSSelectorFromString("openURL:")
+        var responder: UIResponder? = self
+        while let current = responder {
+            if current.responds(to: selector) {
+                current.perform(selector, with: url)
+                return true
+            }
+            responder = current.next
+        }
+        return false
     }
 
     private func finish() {
