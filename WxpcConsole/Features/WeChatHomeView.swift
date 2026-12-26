@@ -54,7 +54,7 @@ struct WeChatHomeView: View {
     }
 
     private var onlineCount: Int { rows.filter { $0.session.online }.count }
-    private var failedCount: Int { rows.filter { ["failed", "expired", "stopped", "offline"].contains($0.session.state) }.count }
+    private var failedCount: Int { rows.filter { isOffline($0) }.count }
     private var messageCount: Int { rows.reduce(0) { $0 + $1.heartbeat.total } }
 
     var body: some View {
@@ -161,7 +161,10 @@ struct WeChatHomeView: View {
             Text("备注会存到服务端设备列表，/pp/ihttp/<备注> 也能用它指定账号。")
         }
         .sheet(item: $loginTarget, onDismiss: {
-            Task { await load() }
+            Task {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                await load()
+            }
         }) { target in
             QuickLoginSheet(target: target) {
                 Task { await load() }
@@ -201,9 +204,29 @@ struct WeChatHomeView: View {
         ])
     }
 
+    /// 正在扫码登录中的临时会话（还没 ready），不算失效。
+    private func isPending(_ row: Row) -> Bool {
+        let state = row.session.state
+        return !row.session.online && ["waiting", "scanned", "confirmed", "authenticated"].contains(state)
+    }
+
     /// 离线：会话已不在服务端内存里（掉线/被踢/快照过期），需要重新扫码。
     private func isOffline(_ row: Row) -> Bool {
-        row.session.state == "offline" || !row.session.online
+        row.session.state == "offline" || (!row.session.online && !isPending(row))
+    }
+
+    /// 扫码中的临时会话没有 wxid/nickname，用设备列表把原来的微信名/头像补回来。
+    private func mergedWithDevice(_ session: Session) -> Session {
+        guard let device = devices.first(where: { $0["deviceId"]?.stringValue == session.deviceId }) else { return session }
+        guard case .object(var object) = session.raw else { return session }
+        func fill(_ key: String, _ value: String?) {
+            guard let value = value, !value.isEmpty else { return }
+            if (object[key]?.stringValue ?? "").isEmpty { object[key] = .string(value) }
+        }
+        fill("wxid", device["wxid"]?.stringValue)
+        fill("nickname", device["nickname"]?.stringValue ?? device["wxname"]?.stringValue)
+        fill("avatarUrl", device["avatarUrl"]?.stringValue)
+        return Session(raw: .object(object))
     }
 
     private func listRow(_ row: Row) -> some View {
@@ -615,9 +638,10 @@ struct WeChatHomeView: View {
             var result: [Row] = []
             var seen = Set<String>()
             for session in sessions {
-                let hb = await heartbeat(for: session)
-                result.append(Row(session: session, heartbeat: hb))
-                if !session.deviceId.isEmpty { seen.insert(session.deviceId) }
+                let merged = mergedWithDevice(session)
+                let hb = await heartbeat(for: merged)
+                result.append(Row(session: merged, heartbeat: hb))
+                if !merged.deviceId.isEmpty { seen.insert(merged.deviceId) }
             }
             // 离线账号：设备列表里有、但当前会话列表里没有的，仍显示在首页，提示重新扫码
             for device in devices {

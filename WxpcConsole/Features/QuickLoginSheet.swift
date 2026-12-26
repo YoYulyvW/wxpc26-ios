@@ -139,8 +139,7 @@ struct QuickLoginSheet: View {
                 .disabled(busy)
 
                 Button("关闭") {
-                    pollTask?.cancel()
-                    dismiss()
+                    closeSheet()
                 }
                 .buttonStyle(GhostButtonStyle())
             }
@@ -150,7 +149,7 @@ struct QuickLoginSheet: View {
         }
         .background(PaperBackground())
         .task { requestQR() }
-        .onDisappear { pollTask?.cancel() }
+        .onDisappear { cleanupPending() }
         .sheet(isPresented: $showShare) {
             if let image = qr?.image {
                 ActivityView(items: [image])
@@ -158,7 +157,41 @@ struct QuickLoginSheet: View {
         }
     }
 
-    private func requestQR() {
+    /// 关闭前先停掉服务端的等待会话，再 dismiss，保证首页刷新时看到的是离线设备而不是等待会话。
+    private func closeSheet() {
+        pollTask?.cancel()
+        guard !succeeded, let uuid = qr?.uuid, !uuid.isEmpty else {
+            dismiss()
+            return
+        }
+        let base = settings.baseURLString
+        let token = settings.apiToken
+        let deviceId = target.deviceId
+        Task { @MainActor in
+            _ = try? await APIClient.shared.call(
+                path: "/api/Login/LogOut",
+                body: ["uuid": uuid, "deviceId": deviceId],
+                base: base, token: token)
+            dismiss()
+        }
+    }
+
+    /// 关闭面板时如果还没登录成功，把服务端留下的等待会话停掉，避免下次出码报“已有会话”。
+    private func cleanupPending() {
+        pollTask?.cancel()
+        guard !succeeded, let uuid = qr?.uuid, !uuid.isEmpty else { return }
+        let base = settings.baseURLString
+        let token = settings.apiToken
+        let deviceId = target.deviceId
+        Task {
+            _ = try? await APIClient.shared.call(
+                path: "/api/Login/LogOut",
+                body: ["uuid": uuid, "deviceId": deviceId],
+                base: base, token: token)
+        }
+    }
+
+    private func requestQR(retried: Bool = false) {
         guard !busy else { return }
         busy = true
         error = nil
@@ -183,7 +216,27 @@ struct QuickLoginSheet: View {
                     error = "服务端没有返回二维码图片"
                 }
             } catch {
-                self.error = error.localizedDescription
+                let message = error.localizedDescription
+                if !retried {
+                    // 之前关面板留下的等待会话会让出码报“已有会话”，先清掉再试一次
+                    if message.contains("已有会话") {
+                        _ = try? await APIClient.shared.call(
+                            path: "/api/Login/LogOut",
+                            body: ["deviceId": target.deviceId],
+                            base: settings.baseURLString, token: settings.apiToken)
+                        self.error = nil
+                        busy = false
+                        requestQR(retried: true)
+                        return
+                    }
+                    // 微信侧偶发限流/抖动，隔 2 秒自动重试一次
+                    self.error = message
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    busy = false
+                    requestQR(retried: true)
+                    return
+                }
+                self.error = message
             }
         }
     }
