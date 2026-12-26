@@ -6,6 +6,7 @@ struct LoginView: View {
     var autoRequest: Bool = false
 
     @EnvironmentObject private var settings: AppSettings
+    @Environment(\.dismiss) private var dismiss
 
     @State private var deviceId = ""
     @State private var remark = ""
@@ -149,6 +150,15 @@ struct LoginView: View {
                         }
                 } else {
                     EmptyHint(text: qr.error ?? "服务端没有返回二维码图片")
+                }
+
+                if !state.isEmpty && state != "waiting" {
+                    Text(state == "ready" ? "登录成功，正在返回…"
+                         : (state == "scanned" ? "已扫码，请在手机上确认登录"
+                            : (state == "confirmed" || state == "authenticated" ? "已确认，正在登录…"
+                               : (state == "failed" || state == "timeout" || state == "abort" ? "二维码已失效，请重新获取" : ""))))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(state == "ready" ? Theme.wechat : (state == "scanned" || state == "confirmed" || state == "authenticated" ? Theme.jade : Theme.signal))
                 }
 
                 KeyValueRow(key: "设备", value: qr.deviceId)
@@ -316,8 +326,14 @@ struct LoginView: View {
                     base: settings.baseURLString, token: settings.apiToken),
                    let newState = data["state"]?.stringValue {
                     state = newState
-                    if ["ready", "failed", "timeout", "abort"].contains(newState) {
-                        if newState == "ready" { Haptic.success() }
+                    if newState == "ready" {
+                        Haptic.success()
+                        ToastCenter.shared.show("登录成功")
+                        try? await Task.sleep(nanoseconds: 800_000_000)
+                        if !Task.isCancelled { dismiss() }
+                        return
+                    }
+                    if ["failed", "timeout", "abort"].contains(newState) {
                         return
                     }
                 }

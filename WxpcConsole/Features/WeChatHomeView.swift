@@ -28,6 +28,7 @@ struct WeChatHomeView: View {
     @State private var editingRow: Row?
     @State private var remarkText = ""
     @State private var now = Date()
+    @State private var loginTarget: QuickLoginTarget?
     @AppStorage("accounts.style") private var style = "card"
 
     struct Row: Identifiable {
@@ -53,7 +54,7 @@ struct WeChatHomeView: View {
     }
 
     private var onlineCount: Int { rows.filter { $0.session.online }.count }
-    private var failedCount: Int { rows.filter { ["failed", "expired", "stopped"].contains($0.session.state) }.count }
+    private var failedCount: Int { rows.filter { ["failed", "expired", "stopped", "offline"].contains($0.session.state) }.count }
     private var messageCount: Int { rows.reduce(0) { $0 + $1.heartbeat.total } }
 
     var body: some View {
@@ -159,6 +160,14 @@ struct WeChatHomeView: View {
         } message: {
             Text("备注会存到服务端设备列表，/pp/ihttp/<备注> 也能用它指定账号。")
         }
+        .sheet(item: $loginTarget, onDismiss: {
+            Task { await load() }
+        }) { target in
+            QuickLoginSheet(target: target) {
+                Task { await load() }
+            }
+            .environmentObject(settings)
+        }
     }
 
     private var serverBar: some View {
@@ -200,7 +209,10 @@ struct WeChatHomeView: View {
     private func listRow(_ row: Row) -> some View {
         Group {
             if isOffline(row) {
-                NavigationLink(destination: LoginView(initialDeviceId: row.session.deviceId, autoRequest: true)) {
+                Button {
+                    Haptic.tap()
+                    loginTarget = QuickLoginTarget(deviceId: row.session.deviceId, title: row.session.title)
+                } label: {
                     listRowContent(row)
                 }
             } else {
@@ -455,7 +467,10 @@ struct WeChatHomeView: View {
 
                 HStack(spacing: Theme.s2) {
                     if offline {
-                        NavigationLink(destination: LoginView(initialDeviceId: session.deviceId, autoRequest: true)) {
+                        Button {
+                            Haptic.tap()
+                            loginTarget = QuickLoginTarget(deviceId: session.deviceId, title: session.title)
+                        } label: {
                             CompactAccountAction(title: "扫码登录", icon: "qrcode")
                         }
                         .buttonStyle(.plain)
