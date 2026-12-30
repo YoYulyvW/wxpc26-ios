@@ -58,42 +58,36 @@ struct WeChatHomeView: View {
     private var messageCount: Int { rows.reduce(0) { $0 + $1.heartbeat.total } }
 
     var body: some View {
-        VStack(spacing: Theme.s3) {
+        ScrollView {
             VStack(spacing: Theme.s3) {
                 stats
                 stylePicker
+                if rows.isEmpty && !loading { emptyState }
+                if style == "list" {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        StickyStackItem(index: index, frames: cardFrames,
+                            enabled: listOverflows, coordinateSpace: "accountViewport") {
+                            listRow(row)
+                        }
+                    }
+                } else {
+                    stackedCards
+                }
+                if let error = error { ErrorBanner(message: error) }
             }
             .padding(.horizontal, Theme.s4)
             .padding(.top, Theme.s2)
-
-            ScrollView {
-                VStack(spacing: Theme.s3) {
-                    if rows.isEmpty && !loading { emptyState }
-                    if style == "list" {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            StickyStackItem(index: index, frames: cardFrames,
-                                enabled: listOverflows, coordinateSpace: "accountViewport") {
-                                listRow(row)
-                            }
-                        }
-                    } else {
-                        stackedCards
-                    }
-                    if let error = error { ErrorBanner(message: error) }
-                }
-                .padding(.horizontal, Theme.s4)
-                // Enough runway for the last card to reach the stack origin.
-                .padding(.bottom, stackRunway)
-            }
-            .coordinateSpace(name: "accountViewport")
-            .background(GeometryReader { geometry in
-                Color.clear.onAppear { viewportHeight = geometry.size.height }
-                    .onChange(of: geometry.size.height) { viewportHeight = $0 }
-            })
-            .onChange(of: style) { _ in cardFrames = [:] }
-            .onPreferenceChange(AccountCardFramesKey.self) { cardFrames = $0 }
-            .refreshable { await load() }
+            // Enough runway for the last card to reach the stack origin.
+            .padding(.bottom, stackRunway)
         }
+        .coordinateSpace(name: "accountViewport")
+        .background(GeometryReader { geometry in
+            Color.clear.onAppear { viewportHeight = geometry.size.height }
+                .onChange(of: geometry.size.height) { viewportHeight = $0 }
+        })
+        .onChange(of: style) { _ in cardFrames = [:] }
+        .onPreferenceChange(AccountCardFramesKey.self) { cardFrames = $0 }
+        .refreshable { await pullRefresh() }
         .background(PaperBackground())
         .navigationTitle("账号")
         .navigationBarTitleDisplayMode(.inline)
@@ -608,6 +602,13 @@ struct WeChatHomeView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 70)
+    }
+
+    /// 下拉刷新：用非结构化 Task 跑 load，避免 SwiftUI 取消刷新任务时把请求一起取消。
+    private func pullRefresh() async {
+        let task = Task { await load() }
+        await task.value
+        await MainActor.run { ToastCenter.shared.show("已刷新") }
     }
 
     @MainActor
